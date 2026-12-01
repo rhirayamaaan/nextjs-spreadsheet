@@ -40,10 +40,24 @@ export type CellAddress = {
   colId: ColumnId;
 };
 
-export type Selection = {
-  start: { row: number; col: number };
-  end: { row: number; col: number };
-} | null;
+export type CellPoint = {
+  row: number;
+  col: number;
+};
+
+export type CellRange = {
+  start: CellPoint;
+  end: CellPoint;
+};
+
+/**
+ * シート上の選択状態（単一・連続範囲も配列要素として統一し、末尾要素をアクティブ範囲とする）
+ */
+export type Selection = CellRange[];
+
+export const getActiveSelectionRange = (
+  selection: Selection,
+): CellRange | null => selection.at(-1) ?? null;
 
 export type ActiveCell = {
   row: number;

@@ -97,10 +97,12 @@ const WorkbookRoot: FC<WorkbookProps> = ({ customValidators }) => {
 
   const handleValidationError = useCallback(
     (error: { rowIndex: number; colIndex: number; message?: string }) => {
-      setSelection({
-        start: { row: error.rowIndex, col: error.colIndex },
-        end: { row: error.rowIndex, col: error.colIndex },
-      });
+      setSelection([
+        {
+          start: { row: error.rowIndex, col: error.colIndex },
+          end: { row: error.rowIndex, col: error.colIndex },
+        },
+      ]);
       sheetRef.current?.scrollToCell(error.rowIndex, error.colIndex);
       showToast({
         type: "error",

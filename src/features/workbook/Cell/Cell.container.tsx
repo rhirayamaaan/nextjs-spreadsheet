@@ -22,6 +22,7 @@ import {
   cellFamily,
   cellStatusFamily,
   columnOrderAtom,
+  getActiveSelectionRange,
   isCellEditingFamily,
   isColumnReadOnly,
   isSubtotalRowId,
@@ -224,10 +225,18 @@ const CellInner: FC<InnerProps> = memo(
         setEditingCell(null);
 
         setWorkbookStatus("selecting");
-        setSelection((prev) => ({
-          start: event.shiftKey && prev ? prev.start : { row, col },
-          end: { row, col },
-        }));
+        setSelection((prev) => {
+          const active = getActiveSelectionRange(prev);
+          if (event.metaKey || event.ctrlKey) {
+            return [...prev, { start: { row, col }, end: { row, col } }];
+          }
+          return [
+            {
+              start: event.shiftKey && active ? active.start : { row, col },
+              end: { row, col },
+            },
+          ];
+        });
         onFinishEditing?.();
       },
       [
@@ -245,16 +254,14 @@ const CellInner: FC<InnerProps> = memo(
       (event: MouseEvent<HTMLButtonElement>) => {
         if (event.buttons !== 1) return;
         setSelection((prev) => {
-          if (!prev) {
-            return {
-              start: { row, col },
-              end: { row, col },
-            };
+          const active = getActiveSelectionRange(prev);
+          if (!active) {
+            return [{ start: { row, col }, end: { row, col } }];
           }
-          return {
-            start: prev.start,
-            end: { row, col },
-          };
+          return [
+            ...prev.slice(0, -1),
+            { start: active.start, end: { row, col } },
+          ];
         });
       },
       [setSelection, row, col],

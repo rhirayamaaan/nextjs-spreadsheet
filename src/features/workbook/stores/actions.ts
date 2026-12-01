@@ -24,12 +24,14 @@ import { displayRowOrderAtom } from "./inquiry";
 import { sheetTemplatesAtom } from "./templates";
 import {
   type CellAddress,
+  type CellRange,
   type CellStatusInfo,
   type ColumnConfig,
   type ColumnId,
   type CopiedCellEntry,
   createColumnId,
   createRowId,
+  getActiveSelectionRange,
   type InsertPosition,
   isSubtotalRowId,
   type LookupColumnDefinition,
@@ -39,7 +41,6 @@ import {
   parseRowIndex,
   type RowId,
   type RowStatus,
-  type Selection,
 } from "./types";
 import {
   activeSheetIdAtom,
@@ -138,19 +139,31 @@ export const addRowAtom = atom(null, (get, set) => {
  * 指定された連続行ID群を基準にして、rowOrder 上の隣接連続ブロックへ分割する。
  * Phase 1 では単一ブロックとして機能し、Phase 2 の非連続選択時にもそのまま拡張可能。
  */
-const splitIntoContiguousBlocks = (
-  rowIds: RowId[],
-  rowOrder: RowId[],
-): RowId[][] => {
+const buildRowOrderIndexMap = (rowOrder: RowId[]): Map<RowId, number> => {
   const indexMap = new Map<RowId, number>();
   rowOrder.forEach((id, idx) => {
     indexMap.set(id, idx);
   });
+  return indexMap;
+};
 
-  const sorted = rowIds
+const sortOperableRowIds = (
+  rowIds: RowId[],
+  indexMap: Map<RowId, number>,
+): RowId[] =>
+  rowIds
     .filter((id) => !isSubtotalRowId(id) && indexMap.has(id))
     .sort((a, b) => (indexMap.get(a) ?? 0) - (indexMap.get(b) ?? 0));
 
+/**
+ * 選択された行ID一覧を表示順の連続ブロック単位（RowId[][]）に分割する
+ */
+const splitIntoContiguousBlocks = (
+  rowIds: RowId[],
+  rowOrder: RowId[],
+): RowId[][] => {
+  const indexMap = buildRowOrderIndexMap(rowOrder);
+  const sorted = sortOperableRowIds(rowIds, indexMap);
   if (sorted.length === 0) return [];
 
   const blocks: RowId[][] = [];
@@ -171,26 +184,80 @@ const splitIntoContiguousBlocks = (
 };
 
 /**
- * 新規作成された行範囲を選択状態に更新するヘルパー（複数行操作時のみ）
+ * 選択範囲配列と対象 rowIds から、挿入・複製用のブロック配列を解決する
+ * - 複数レンジが選択されている場合は、各レンジを独立したブロックとして扱う
+ * - 単一レンジまたは個別指定の場合は、連続行を 1 ブロックにまとめる
  */
-const selectCreatedRowRange = (
+const resolveInsertBlocks = (
+  get: Getter,
+  rowIds: RowId[],
+  displayRowOrder: RowId[],
+): RowId[][] => {
+  const selection = get(selectionAtom);
+  if (rowIds.length <= 1 || selection.length <= 1) {
+    return splitIntoContiguousBlocks(rowIds, displayRowOrder);
+  }
+
+  const targetSet = new Set(rowIds);
+  const indexMap = buildRowOrderIndexMap(displayRowOrder);
+  const blocks: RowId[][] = [];
+
+  for (const range of selection) {
+    const minRow = Math.max(0, Math.min(range.start.row, range.end.row));
+    const maxRow = Math.min(
+      displayRowOrder.length - 1,
+      Math.max(range.start.row, range.end.row),
+    );
+    const block: RowId[] = [];
+    for (let r = minRow; r <= maxRow; r++) {
+      const id = displayRowOrder[r];
+      if (id && !isSubtotalRowId(id) && targetSet.has(id)) {
+        block.push(id);
+      }
+    }
+    if (block.length > 0) {
+      blocks.push(block);
+    }
+  }
+
+  if (blocks.length === 0) {
+    return splitIntoContiguousBlocks(rowIds, displayRowOrder);
+  }
+
+  return blocks.sort(
+    (a, b) => (indexMap.get(a[0]) ?? 0) - (indexMap.get(b[0]) ?? 0),
+  );
+};
+
+/**
+ * 新規作成された行ブロック群を選択状態に更新するヘルパー（複数行操作時のみ）
+ */
+const selectCreatedRowBlocks = (
   get: Getter,
   set: Setter,
-  createdRowIds: RowId[],
+  createdBlocks: RowId[][],
 ) => {
-  if (createdRowIds.length <= 1) return;
+  const totalCreated = createdBlocks.reduce((sum, b) => sum + b.length, 0);
+  if (totalCreated <= 1) return;
+
   const displayRowOrder = get(displayRowOrderAtom);
   const columnOrder = get(columnOrderAtom);
-  const firstIdx = displayRowOrder.indexOf(createdRowIds[0]);
-  const lastIdx = displayRowOrder.indexOf(
-    createdRowIds[createdRowIds.length - 1],
-  );
-  if (firstIdx === -1 || lastIdx === -1) return;
+  const lastCol = Math.max(0, columnOrder.length - 1);
+  const ranges: CellRange[] = [];
 
-  set(selectionAtom, {
-    start: { row: firstIdx, col: 0 },
-    end: { row: lastIdx, col: Math.max(0, columnOrder.length - 1) },
-  });
+  for (const block of createdBlocks) {
+    const firstIdx = displayRowOrder.indexOf(block[0]);
+    const lastIdx = displayRowOrder.indexOf(block[block.length - 1]);
+    if (firstIdx === -1 || lastIdx === -1) continue;
+    ranges.push({
+      start: { row: firstIdx, col: 0 },
+      end: { row: lastIdx, col: lastCol },
+    });
+  }
+
+  if (ranges.length > 0) {
+    set(selectionAtom, ranges);
+  }
 };
 
 /**
@@ -209,13 +276,13 @@ const insertRowBlocks = (
 ) => {
   const rowOrder = get(rowOrderAtom);
   const displayRowOrder = get(displayRowOrderAtom);
-  const blocks = splitIntoContiguousBlocks(rowIds, displayRowOrder);
+  const blocks = resolveInsertBlocks(get, rowIds, displayRowOrder);
   if (blocks.length === 0) return;
 
   const newRowOrder = [...rowOrder];
   const nextEdits = { ...get(cellEditsAtom) };
   const nextStatuses = { ...get(rowStatusesAtom) };
-  const createdRowIds: RowId[] = [];
+  const createdBlocks: RowId[][] = [];
 
   // 後ろのブロックから挿入してインデックスのズレを防ぐ
   for (let b = blocks.length - 1; b >= 0; b--) {
@@ -233,14 +300,14 @@ const insertRowBlocks = (
     });
 
     newRowOrder.splice(insertIndex, 0, ...newIds);
-    createdRowIds.unshift(...newIds);
+    createdBlocks.unshift(newIds);
   }
 
   set(rowOrderAtom, newRowOrder);
   set(cellEditsAtom, nextEdits);
   set(rowStatusesAtom, nextStatuses);
   set(internalClipboardAtom, null);
-  selectCreatedRowRange(get, set, createdRowIds);
+  selectCreatedRowBlocks(get, set, createdBlocks);
 };
 
 export const insertRowsAtom = atom(
@@ -349,29 +416,33 @@ const clearRowCellStates = (get: Getter, set: Setter, prefixes: string[]) => {
  */
 const clampSelectionToDisplayRows = (get: Getter, set: Setter) => {
   const selection = get(selectionAtom);
-  if (!selection) return;
+  if (selection.length === 0) return;
 
   const displayRowOrder = get(displayRowOrderAtom);
   if (displayRowOrder.length === 0) {
-    set(selectionAtom, null);
+    set(selectionAtom, []);
     return;
   }
 
   const maxValidRow = displayRowOrder.length - 1;
-  if (selection.start.row <= maxValidRow && selection.end.row <= maxValidRow) {
-    return;
-  }
+  const hasOutOfRange = selection.some(
+    (range) => range.start.row > maxValidRow || range.end.row > maxValidRow,
+  );
+  if (!hasOutOfRange) return;
 
-  set(selectionAtom, {
-    start: {
-      row: Math.min(selection.start.row, maxValidRow),
-      col: selection.start.col,
-    },
-    end: {
-      row: Math.min(selection.end.row, maxValidRow),
-      col: selection.end.col,
-    },
-  });
+  set(
+    selectionAtom,
+    selection.map((range) => ({
+      start: {
+        row: Math.min(range.start.row, maxValidRow),
+        col: range.start.col,
+      },
+      end: {
+        row: Math.min(range.end.row, maxValidRow),
+        col: range.end.col,
+      },
+    })),
+  );
 };
 
 /**
@@ -531,13 +602,11 @@ type SelectionBounds = {
   maxCol: number;
 };
 
-const normalizeSelectionBounds = (
-  selection: NonNullable<Selection>,
-): SelectionBounds => ({
-  minRow: Math.min(selection.start.row, selection.end.row),
-  maxRow: Math.max(selection.start.row, selection.end.row),
-  minCol: Math.min(selection.start.col, selection.end.col),
-  maxCol: Math.max(selection.start.col, selection.end.col),
+const normalizeSelectionBounds = (range: CellRange): SelectionBounds => ({
+  minRow: Math.min(range.start.row, range.end.row),
+  maxRow: Math.max(range.start.row, range.end.row),
+  minCol: Math.min(range.start.col, range.end.col),
+  maxCol: Math.max(range.start.col, range.end.col),
 });
 
 const isSingleValueFill = (
@@ -549,8 +618,8 @@ const isSingleValueFill = (
   (bounds.minRow !== bounds.maxRow || bounds.minCol !== bounds.maxCol);
 
 const applyPasteValues = (get: Getter, set: Setter, rowsData: string[][]) => {
-  const selection = get(selectionAtom);
-  if (!selection || rowsData.length === 0) return;
+  const activeRange = getActiveSelectionRange(get(selectionAtom));
+  if (!activeRange || rowsData.length === 0) return;
 
   const visibleRowOrder = get(visibleRowOrderAtom);
   const columnOrder = get(columnOrderAtom);
@@ -560,7 +629,7 @@ const applyPasteValues = (get: Getter, set: Setter, rowsData: string[][]) => {
   const currentEdits = get(cellEditsAtom);
   const currentRowStatuses = get(rowStatusesAtom);
 
-  const bounds = normalizeSelectionBounds(selection);
+  const bounds = normalizeSelectionBounds(activeRange);
   const { minRow, maxRow, minCol, maxCol } = bounds;
 
   const nextEdits = { ...currentEdits };
@@ -642,13 +711,15 @@ const applyPasteValues = (get: Getter, set: Setter, rowsData: string[][]) => {
     const maxPastedCol =
       pastedColCount > 0 ? targetColIndices[pastedColCount - 1] : minCol;
 
-    set(selectionAtom, {
-      start: { row: minRow, col: minCol },
-      end: {
-        row: Math.min(maxPastedRow, visibleRowOrder.length - 1),
-        col: Math.min(maxPastedCol, columnOrder.length - 1),
+    set(selectionAtom, [
+      {
+        start: { row: minRow, col: minCol },
+        end: {
+          row: Math.min(maxPastedRow, visibleRowOrder.length - 1),
+          col: Math.min(maxPastedCol, columnOrder.length - 1),
+        },
       },
-    });
+    ]);
   }
 
   if (hasChanges) {
@@ -679,9 +750,9 @@ const formatTsvMatrix = (rows: CopiedCellEntry[][]): string =>
     .join("\n");
 
 export const copySelectionAtom = atom(null, (get, set): string | null => {
-  const selection = get(selectionAtom);
+  const activeRange = getActiveSelectionRange(get(selectionAtom));
   const activeSheetId = get(activeSheetIdAtom);
-  if (!selection || !activeSheetId) return null;
+  if (!activeRange || !activeSheetId) return null;
 
   const visibleRowOrder = get(visibleRowOrderAtom);
   const columnOrder = get(columnOrderAtom);
@@ -690,7 +761,7 @@ export const copySelectionAtom = atom(null, (get, set): string | null => {
   const rowStatuses = get(rowStatusesAtom);
 
   const { minRow, maxRow, minCol, maxCol } =
-    normalizeSelectionBounds(selection);
+    normalizeSelectionBounds(activeRange);
 
   const targetRows = visibleRowOrder
     .slice(minRow, maxRow + 1)
@@ -814,9 +885,9 @@ const collectPasteMismatches = ({
 
 export const requestInternalPasteAtom = atom(null, (get, set) => {
   const clipboard = get(internalClipboardAtom);
-  const selection = get(selectionAtom);
+  const activeRange = getActiveSelectionRange(get(selectionAtom));
   const activeSheetId = get(activeSheetIdAtom);
-  if (!clipboard || !selection || !activeSheetId) return;
+  if (!clipboard || !activeRange || !activeSheetId) return;
 
   const visibleRowOrder = get(visibleRowOrderAtom);
   const columnOrder = get(columnOrderAtom);
@@ -824,7 +895,7 @@ export const requestInternalPasteAtom = atom(null, (get, set) => {
   const columnNames = get(columnNamesAtom);
   const templates = get(sheetTemplatesAtom);
 
-  const bounds = normalizeSelectionBounds(selection);
+  const bounds = normalizeSelectionBounds(activeRange);
 
   const mismatches = collectPasteMismatches({
     sourceSheetId: clipboard.sourceSheetId,
@@ -1181,48 +1252,54 @@ export const moveSelectionAtom = atom(
 
     if (rowCount === 0 || colCount === 0) return;
 
-    const prev = get(selectionAtom);
-    if (!prev) {
-      set(selectionAtom, {
-        start: { row: 0, col: 0 },
-        end: { row: 0, col: 0 },
-      });
+    const active = getActiveSelectionRange(get(selectionAtom));
+    if (!active) {
+      set(selectionAtom, [
+        {
+          start: { row: 0, col: 0 },
+          end: { row: 0, col: 0 },
+        },
+      ]);
       return;
     }
 
     if (extend) {
       const nextEndRow = Math.max(
         0,
-        Math.min(rowCount - 1, prev.end.row + deltaRow),
+        Math.min(rowCount - 1, active.end.row + deltaRow),
       );
       const nextEndCol = Math.max(
         0,
-        Math.min(colCount - 1, prev.end.col + deltaCol),
+        Math.min(colCount - 1, active.end.col + deltaCol),
       );
-      set(selectionAtom, {
-        start: prev.start,
-        end: { row: nextEndRow, col: nextEndCol },
-      });
+      set(selectionAtom, [
+        {
+          start: active.start,
+          end: { row: nextEndRow, col: nextEndCol },
+        },
+      ]);
     } else {
       const nextRow = Math.max(
         0,
-        Math.min(rowCount - 1, prev.start.row + deltaRow),
+        Math.min(rowCount - 1, active.start.row + deltaRow),
       );
       const nextCol = Math.max(
         0,
-        Math.min(colCount - 1, prev.start.col + deltaCol),
+        Math.min(colCount - 1, active.start.col + deltaCol),
       );
-      set(selectionAtom, {
-        start: { row: nextRow, col: nextCol },
-        end: { row: nextRow, col: nextCol },
-      });
+      set(selectionAtom, [
+        {
+          start: { row: nextRow, col: nextCol },
+          end: { row: nextRow, col: nextCol },
+        },
+      ]);
     }
   },
 );
 
 export const clearSelectedCellsAtom = atom(null, (get, set) => {
   const selection = get(selectionAtom);
-  if (!selection) return;
+  if (selection.length === 0) return;
 
   const visibleRowOrder = get(visibleRowOrderAtom);
   const columnOrder = get(columnOrderAtom);
@@ -1232,37 +1309,33 @@ export const clearSelectedCellsAtom = atom(null, (get, set) => {
   const currentEdits = get(cellEditsAtom);
   const currentRowStatuses = get(rowStatusesAtom);
 
-  const { minRow, maxRow, minCol, maxCol } =
-    normalizeSelectionBounds(selection);
-
   let hasChanges = false;
   const nextEdits = { ...currentEdits };
   const nextRowStatuses = { ...currentRowStatuses };
 
-  for (let r = minRow; r <= maxRow; r++) {
-    const rowId = visibleRowOrder[r];
-    if (!rowId || isSubtotalRowId(rowId)) continue;
+  for (const range of selection) {
+    const { minRow, maxRow, minCol, maxCol } = normalizeSelectionBounds(range);
+    for (let r = minRow; r <= maxRow; r++) {
+      const rowId = visibleRowOrder[r];
+      if (!rowId || isSubtotalRowId(rowId)) continue;
 
-    for (let c = minCol; c <= maxCol; c++) {
-      const colId = columnOrder[c];
-      if (!colId) continue;
+      for (let c = minCol; c <= maxCol; c++) {
+        const colId = columnOrder[c];
+        if (!colId) continue;
+        if (isColumnReadOnly(configs[colId])) continue;
 
-      const colConfig = configs[colId];
-      if (isColumnReadOnly(colConfig)) {
-        continue;
-      }
-
-      const baseValue = getCellBaseValue(
-        get,
-        rowId,
-        colId,
-        activeSheetId,
-        baseValues,
-      );
-      if (
-        applyCellEdit(nextEdits, nextRowStatuses, rowId, colId, baseValue, "")
-      ) {
-        hasChanges = true;
+        const baseValue = getCellBaseValue(
+          get,
+          rowId,
+          colId,
+          activeSheetId,
+          baseValues,
+        );
+        if (
+          applyCellEdit(nextEdits, nextRowStatuses, rowId, colId, baseValue, "")
+        ) {
+          hasChanges = true;
+        }
       }
     }
   }
@@ -1292,10 +1365,119 @@ export const selectRowRangeAtom = atom(
       Math.min(displayRowOrder.length - 1, endRow),
     );
 
-    set(selectionAtom, {
-      start: { row: clampedStart, col: 0 },
-      end: { row: clampedEnd, col: columnOrder.length - 1 },
+    set(selectionAtom, [
+      {
+        start: { row: clampedStart, col: 0 },
+        end: { row: clampedEnd, col: columnOrder.length - 1 },
+      },
+    ]);
+  },
+);
+
+/**
+ * 選択範囲配列の末尾（アクティブ範囲）の終了行を拡張する
+ */
+export const extendActiveRowRangeAtom = atom(
+  null,
+  (get, set, { endRow }: { endRow: number }) => {
+    const displayRowOrder = get(displayRowOrderAtom);
+    const columnOrder = get(columnOrderAtom);
+    const current = get(selectionAtom);
+    const active = getActiveSelectionRange(current);
+    if (!active || displayRowOrder.length === 0 || columnOrder.length === 0) {
+      return;
+    }
+
+    const clampedEnd = Math.max(
+      0,
+      Math.min(displayRowOrder.length - 1, endRow),
+    );
+    set(selectionAtom, [
+      ...current.slice(0, -1),
+      {
+        start: { row: active.start.row, col: 0 },
+        end: { row: clampedEnd, col: columnOrder.length - 1 },
+      },
+    ]);
+  },
+);
+
+const removeRowFromRange = (
+  range: CellRange,
+  rowIndex: number,
+): CellRange[] => {
+  const minR = Math.min(range.start.row, range.end.row);
+  const maxR = Math.max(range.start.row, range.end.row);
+  if (rowIndex < minR || rowIndex > maxR) return [range];
+  if (minR === maxR) return [];
+
+  const { start, end } = range;
+  if (rowIndex === minR) {
+    return [
+      {
+        start: { row: minR + 1, col: start.col },
+        end: { row: maxR, col: end.col },
+      },
+    ];
+  }
+  if (rowIndex === maxR) {
+    return [
+      {
+        start: { row: minR, col: start.col },
+        end: { row: maxR - 1, col: end.col },
+      },
+    ];
+  }
+  return [
+    {
+      start: { row: minR, col: start.col },
+      end: { row: rowIndex - 1, col: end.col },
+    },
+    {
+      start: { row: rowIndex + 1, col: start.col },
+      end: { row: maxR, col: end.col },
+    },
+  ];
+};
+
+/**
+ * Ctrl/Cmd+クリックで行単位の個別選択をトグルする（追加時は true、解除時は false を返す）
+ */
+export const toggleRowSelectionAtom = atom(
+  null,
+  (
+    get,
+    set,
+    { rowId, rowIndex }: { rowId: RowId; rowIndex: number },
+  ): boolean => {
+    if (isSubtotalRowId(rowId)) return false;
+    const columnOrder = get(columnOrderAtom);
+    if (columnOrder.length === 0) return false;
+
+    const current = get(selectionAtom);
+    const isCovered = current.some((range) => {
+      const minR = Math.min(range.start.row, range.end.row);
+      const maxR = Math.max(range.start.row, range.end.row);
+      return rowIndex >= minR && rowIndex <= maxR;
     });
+
+    if (isCovered) {
+      set(
+        selectionAtom,
+        current.flatMap((range) => removeRowFromRange(range, rowIndex)),
+      );
+      return false;
+    }
+
+    const lastCol = Math.max(0, columnOrder.length - 1);
+    set(selectionAtom, [
+      ...current,
+      {
+        start: { row: rowIndex, col: 0 },
+        end: { row: rowIndex, col: lastCol },
+      },
+    ]);
+    return true;
   },
 );
 
@@ -1303,10 +1485,7 @@ export const selectRowRangeAtom = atom(
  * 複数行・複数セルの選択を解除し、開始セルのみの単一選択へ戻す
  */
 export const collapseSelectionToStartAtom = atom(null, (get, set) => {
-  const selection = get(selectionAtom);
-  if (!selection) return;
-  set(selectionAtom, {
-    start: selection.start,
-    end: selection.start,
-  });
+  const active = getActiveSelectionRange(get(selectionAtom));
+  if (!active) return;
+  set(selectionAtom, [{ start: active.start, end: active.start }]);
 });

@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { useI18n } from "@/i18n/useI18n";
-import type { Selection } from "../stores/types";
+import type { CellRange, Selection } from "../stores/types";
 import { sheetMessages } from "./i18n";
 import styles from "./Sheet.module.css";
 
@@ -45,7 +45,7 @@ const RangeOverlay = ({
   getRowLayout,
   getColumnLayout,
 }: {
-  range?: Selection;
+  range?: CellRange | null;
   className: string;
   rows?: AxisLayout[];
   columns?: AxisLayout[];
@@ -137,7 +137,7 @@ const SheetRows = memo(
     columns,
     totalWidth,
     totalHeight,
-    selection,
+    selection = [],
     copyRange,
     getRowLayout,
     getColumnLayout,
@@ -147,7 +147,7 @@ const SheetRows = memo(
     totalWidth: number;
     totalHeight: number;
     selection?: Selection;
-    copyRange?: Selection;
+    copyRange?: CellRange | null;
     getRowLayout?: (index: number) => ItemLayout | undefined;
     getColumnLayout?: (index: number) => ItemLayout | undefined;
   }) => {
@@ -159,14 +159,17 @@ const SheetRows = memo(
           height: `${totalHeight}px`,
         }}
       >
-        <RangeOverlay
-          range={selection}
-          className={styles.sheet__selection}
-          rows={rows}
-          columns={columns}
-          getRowLayout={getRowLayout}
-          getColumnLayout={getColumnLayout}
-        />
+        {selection.map((range, idx) => (
+          <RangeOverlay
+            key={`${idx}-${range.start.row}-${range.start.col}-${range.end.row}-${range.end.col}`}
+            range={range}
+            className={styles.sheet__selection}
+            rows={rows}
+            columns={columns}
+            getRowLayout={getRowLayout}
+            getColumnLayout={getColumnLayout}
+          />
+        ))}
         <RangeOverlay
           range={copyRange}
           className={styles.sheet__copyRange}
@@ -221,7 +224,7 @@ type BodyProps = {
   totalWidth: number;
   totalHeight: number;
   selection?: Selection;
-  copyRange?: Selection;
+  copyRange?: CellRange | null;
   getRowLayout?: (index: number) => ItemLayout | undefined;
   getColumnLayout?: (index: number) => ItemLayout | undefined;
 };

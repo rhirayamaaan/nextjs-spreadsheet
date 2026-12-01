@@ -4,6 +4,7 @@ import {
   type ActiveCell,
   type ColumnConfig,
   type ColumnId,
+  getActiveSelectionRange,
   isColumnReadOnly,
   isSubtotalRowId,
   type RowId,
@@ -42,6 +43,8 @@ export type UseSheetKeyboardParams = {
   focusSheet: () => void;
   isCopyMode?: boolean;
   onClearCopyMode?: () => void;
+  hasMultiRangeSelection?: boolean;
+  onCollapseSelection?: () => void;
 };
 
 export const useSheetKeyboard = ({
@@ -59,11 +62,15 @@ export const useSheetKeyboard = ({
   focusSheet,
   isCopyMode = false,
   onClearCopyMode,
+  hasMultiRangeSelection = false,
+  onCollapseSelection,
 }: UseSheetKeyboardParams) => {
+  const activeRange = getActiveSelectionRange(selection);
+
   const startEditableCell = useCallback(
     (initialValue: string) => {
-      if (!selection || sheetMode === "inquiry") return false;
-      const { row, col } = selection.start;
+      if (!activeRange || sheetMode === "inquiry") return false;
+      const { row, col } = activeRange.start;
       const rowId = displayRowOrder[row];
       if (!rowId || isSubtotalRowId(rowId)) return false;
       const colId = columnOrder[col];
@@ -77,7 +84,7 @@ export const useSheetKeyboard = ({
       return true;
     },
     [
-      selection,
+      activeRange,
       sheetMode,
       displayRowOrder,
       columnOrder,
@@ -89,8 +96,8 @@ export const useSheetKeyboard = ({
 
   const moveAndScroll = useCallback(
     (deltaRow: number, deltaCol: number, extend: boolean) => {
-      if (!selection) return;
-      const base = extend ? selection.end : selection.start;
+      if (!activeRange) return;
+      const base = extend ? activeRange.end : activeRange.start;
       const nextRow = Math.max(
         0,
         Math.min(displayRowOrder.length - 1, base.row + deltaRow),
@@ -103,7 +110,7 @@ export const useSheetKeyboard = ({
       ensureCellVisible(nextRow, nextCol);
     },
     [
-      selection,
+      activeRange,
       displayRowOrder.length,
       columnOrder.length,
       moveSelection,
@@ -113,7 +120,7 @@ export const useSheetKeyboard = ({
 
   const processKeyAction = useCallback(
     (event: KeyActionTarget) => {
-      if (!selection) return;
+      if (!activeRange) return;
 
       // セル編集中（input等）からの Enter / Tab / Escape バブリング時は
       // シートコンテナへのフォーカス復帰と移動先スクロールのみ行う
@@ -131,12 +138,12 @@ export const useSheetKeyboard = ({
             0,
             Math.min(
               displayRowOrder.length - 1,
-              selection.start.row + deltaRow,
+              activeRange.start.row + deltaRow,
             ),
           );
           const nextCol = Math.max(
             0,
-            Math.min(columnOrder.length - 1, selection.start.col + deltaCol),
+            Math.min(columnOrder.length - 1, activeRange.start.col + deltaCol),
           );
           ensureCellVisible(nextRow, nextCol);
           queueMicrotask(() => {
@@ -193,6 +200,9 @@ export const useSheetKeyboard = ({
           if (isCopyMode) {
             event.preventDefault();
             onClearCopyMode?.();
+          } else if (hasMultiRangeSelection) {
+            event.preventDefault();
+            onCollapseSelection?.();
           }
           return;
         default:
@@ -213,7 +223,7 @@ export const useSheetKeyboard = ({
     },
     [
       activeCell,
-      selection,
+      activeRange,
       displayRowOrder.length,
       columnOrder.length,
       ensureCellVisible,
@@ -223,6 +233,8 @@ export const useSheetKeyboard = ({
       clearSelectedCells,
       isCopyMode,
       onClearCopyMode,
+      hasMultiRangeSelection,
+      onCollapseSelection,
       parentRef,
     ],
   );
@@ -237,7 +249,7 @@ export const useSheetKeyboard = ({
   // フォーカスが document.body に外れた場合のキーボード操作フォールバック
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (!selection) return;
+      if (!activeRange) return;
 
       const activeEl = document.activeElement;
       const isFocusedOnOtherControl =
@@ -279,7 +291,7 @@ export const useSheetKeyboard = ({
     return () => {
       window.removeEventListener("keydown", handleGlobalKeyDown);
     };
-  }, [selection, processKeyAction, focusSheet, parentRef]);
+  }, [activeRange, processKeyAction, focusSheet, parentRef]);
 
   return { handleKeyDown };
 };

@@ -25,6 +25,7 @@ import {
   type ColumnId,
   clearCopyModeAtom,
   clearSelectedCellsAtom,
+  collapseSelectionToStartAtom,
   hasActiveColumnTotalsAtom,
   internalClipboardAtom,
   isColumnId,
@@ -93,6 +94,7 @@ const SheetInner: FC<
   const sheetMode = useAtomValue(activeSheetModeAtom);
   const moveSelection = useSetAtom(moveSelectionAtom);
   const clearSelectedCells = useSetAtom(clearSelectedCellsAtom);
+  const collapseSelection = useSetAtom(collapseSelectionToStartAtom);
   const internalClipboard = useAtomValue(internalClipboardAtom);
   const clearCopyMode = useSetAtom(clearCopyModeAtom);
 
@@ -141,6 +143,8 @@ const SheetInner: FC<
     focusSheet,
     isCopyMode: internalClipboard !== null,
     onClearCopyMode: clearCopyMode,
+    hasMultiRangeSelection: selection.length > 1,
+    onCollapseSelection: collapseSelection,
   });
 
   // 4. クリップボード貼り付け & 選択終了監視 Hook

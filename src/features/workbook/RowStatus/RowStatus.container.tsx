@@ -12,6 +12,8 @@ import {
   activeSheetModeAtom,
   deleteRowsAtom,
   duplicateRowsAtom,
+  extendActiveRowRangeAtom,
+  getActiveSelectionRange,
   type InsertPosition,
   insertRowsAtom,
   isRowSelectedFamily,
@@ -22,6 +24,7 @@ import {
   selectedRowIdsAtom,
   selectionAtom,
   selectRowRangeAtom,
+  toggleRowSelectionAtom,
   workbookStatusAtom,
 } from "../stores";
 import type { RowStatusPresenterProps } from "./RowStatus.presenter";
@@ -53,6 +56,8 @@ export const RowStatusContainer: FC<Props> = memo(
     const deleteRows = useSetAtom(deleteRowsAtom);
     const revertRows = useSetAtom(revertRowsAtom);
     const selectRowRange = useSetAtom(selectRowRangeAtom);
+    const extendActiveRowRange = useSetAtom(extendActiveRowRangeAtom);
+    const toggleRowSelection = useSetAtom(toggleRowSelectionAtom);
     const setActiveCell = useSetAtom(activeCellAtom);
     const setWorkbookStatus = useSetAtom(workbookStatusAtom);
 
@@ -91,29 +96,37 @@ export const RowStatusContainer: FC<Props> = memo(
           setActiveCell(null);
         }
 
+        if (event.metaKey || event.ctrlKey) {
+          const added = toggleRowSelection({ rowId, rowIndex });
+          if (added) {
+            setWorkbookStatus("selecting");
+          }
+          return;
+        }
+
         setWorkbookStatus("selecting");
-        const currentSelection = store.get(selectionAtom);
-        const startRow =
-          event.shiftKey && currentSelection
-            ? currentSelection.start.row
-            : rowIndex;
+        const active = getActiveSelectionRange(store.get(selectionAtom));
+        const startRow = event.shiftKey && active ? active.start.row : rowIndex;
         selectRowRange({ startRow, endRow: rowIndex });
       },
-      [rowIndex, selectRowRange, setActiveCell, setWorkbookStatus, store],
+      [
+        rowId,
+        rowIndex,
+        selectRowRange,
+        setActiveCell,
+        setWorkbookStatus,
+        store,
+        toggleRowSelection,
+      ],
     );
 
     const handleMouseEnter = useCallback(
       (event: ReactMouseEvent<HTMLDivElement>) => {
         if (event.buttons !== 1) return;
         if (store.get(workbookStatusAtom) !== "selecting") return;
-        const currentSelection = store.get(selectionAtom);
-        if (!currentSelection) return;
-        selectRowRange({
-          startRow: currentSelection.start.row,
-          endRow: rowIndex,
-        });
+        extendActiveRowRange({ endRow: rowIndex });
       },
-      [rowIndex, selectRowRange, store],
+      [extendActiveRowRange, rowIndex, store],
     );
 
     const handleMenuOpenChange = useCallback(

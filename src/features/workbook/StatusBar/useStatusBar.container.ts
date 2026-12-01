@@ -4,6 +4,7 @@ import {
   activeCellAtom,
   activeSheetIdAtom,
   displayRowOrderAtom,
+  getActiveSelectionRange,
   rowOrderAtom,
   rowStatusesAtom,
   selectionAtom,
@@ -30,7 +31,8 @@ export const useStatusBar = (): StatusBarPresenterProps | null => {
   }, [rowOrder, rowStatuses]);
 
   const currentRow = useMemo(() => {
-    const index = activeCell?.row ?? selection?.end.row;
+    const activeRange = getActiveSelectionRange(selection);
+    const index = activeCell?.row ?? activeRange?.end.row;
     return index !== undefined && index >= 0 && index < displayRowOrder.length
       ? index + 1
       : null;

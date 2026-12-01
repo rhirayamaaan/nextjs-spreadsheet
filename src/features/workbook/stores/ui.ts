@@ -11,7 +11,7 @@ import type {
 
 export const workbookStatusAtom = atom<WorkbookStatus>("idle");
 export const activeCellAtom = atom<ActiveCell>(null);
-export const selectionAtom = atom<Selection>(null);
+export const selectionAtom = atom<Selection>([]);
 export const internalClipboardAtom = atom<InternalClipboardState>(null);
 export const pendingPasteConfirmationAtom =
   atom<PendingPasteConfirmation>(null);

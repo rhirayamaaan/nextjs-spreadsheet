@@ -187,29 +187,31 @@ export const subtotalCellValueFamily = atomFamily(
 );
 
 /**
- * 現在の選択範囲（selectionAtom）に含まれる操作可能な行ID一覧（小計行は除外）
+ * 現在の選択状態に含まれる操作可能な行ID一覧（小計行は除外、表示順を保持）
  */
 export const selectedRowIdsAtom = atom<RowId[]>((get) => {
   const selection = get(selectionAtom);
-  if (!selection) return [];
+  if (selection.length === 0) return [];
 
   const displayRowOrder = get(displayRowOrderAtom);
   if (displayRowOrder.length === 0) return [];
 
-  const minRow = Math.max(0, Math.min(selection.start.row, selection.end.row));
-  const maxRow = Math.min(
-    displayRowOrder.length - 1,
-    Math.max(selection.start.row, selection.end.row),
-  );
-
-  const ids: RowId[] = [];
-  for (let r = minRow; r <= maxRow; r++) {
-    const rowId = displayRowOrder[r];
-    if (rowId && !isSubtotalRowId(rowId)) {
-      ids.push(rowId);
+  const selectedSet = new Set<RowId>();
+  for (const range of selection) {
+    const minRow = Math.max(0, Math.min(range.start.row, range.end.row));
+    const maxRow = Math.min(
+      displayRowOrder.length - 1,
+      Math.max(range.start.row, range.end.row),
+    );
+    for (let r = minRow; r <= maxRow; r++) {
+      const rowId = displayRowOrder[r];
+      if (rowId && !isSubtotalRowId(rowId)) {
+        selectedSet.add(rowId);
+      }
     }
   }
-  return ids;
+
+  return displayRowOrder.filter((id) => selectedSet.has(id));
 });
 
 /**
@@ -219,10 +221,11 @@ export const isRowSelectedFamily = atomFamily(
   (rowIndex: number) =>
     atom((get) => {
       const selection = get(selectionAtom);
-      if (!selection) return false;
-      const minRow = Math.min(selection.start.row, selection.end.row);
-      const maxRow = Math.max(selection.start.row, selection.end.row);
-      return rowIndex >= minRow && rowIndex <= maxRow;
+      return selection.some((range) => {
+        const minRow = Math.min(range.start.row, range.end.row);
+        const maxRow = Math.max(range.start.row, range.end.row);
+        return rowIndex >= minRow && rowIndex <= maxRow;
+      });
     }),
   (a, b) => a === b,
 );

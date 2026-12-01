@@ -198,7 +198,10 @@ export const useSheetVirtualizer = ({
     if (activeCell !== null) {
       setActiveCell(null);
       focusSheet();
-    } else if (document.activeElement === document.body && selection) {
+    } else if (
+      document.activeElement === document.body &&
+      selection.length > 0
+    ) {
       focusSheet();
     }
   }, [activeCell, setActiveCell, focusSheet, selection]);

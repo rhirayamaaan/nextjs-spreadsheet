@@ -57,10 +57,12 @@ export const useWorkbookSave = ({
         onValidationError(error);
         return;
       }
-      setSelection({
-        start: { row: error.rowIndex, col: error.colIndex },
-        end: { row: error.rowIndex, col: error.colIndex },
-      });
+      setSelection([
+        {
+          start: { row: error.rowIndex, col: error.colIndex },
+          end: { row: error.rowIndex, col: error.colIndex },
+        },
+      ]);
       showToast({
         type: "error",
         titleKey: "validationErrorTitle",
