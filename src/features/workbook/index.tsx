@@ -18,6 +18,8 @@ import { PasteConfirmModalPresenter } from "./PasteConfirmModal/PasteConfirmModa
 import { usePasteConfirmModal } from "./PasteConfirmModal/usePasteConfirmModal.container";
 import { PdfPreviewPresenter } from "./PdfPreview/PdfPreview.presenter";
 import { usePdfPreview } from "./PdfPreview/usePdfPreview.container";
+import { RowSelectionActionBarContainer } from "./RowSelectionActionBar/RowSelectionActionBar.container";
+import { RowSelectionActionBarPresenter } from "./RowSelectionActionBar/RowSelectionActionBar.presenter";
 import { RowStatusContainer } from "./RowStatus/RowStatus.container";
 import { RowStatusPresenter } from "./RowStatus/RowStatus.presenter";
 import { SearchFilterBarPresenter } from "./SearchFilterBar/SearchFilterBar.presenter";
@@ -177,8 +179,8 @@ const WorkbookRoot: FC<WorkbookProps> = ({ customValidators }) => {
   );
 
   const renderRowStatus = useCallback(
-    ({ rowId }: { rowId: RowId }) => (
-      <RowStatusContainer rowId={rowId}>
+    ({ rowId, rowIndex }: { rowId: RowId; rowIndex: number }) => (
+      <RowStatusContainer rowId={rowId} rowIndex={rowIndex}>
         {(statusProps) => <RowStatusPresenter {...statusProps} />}
       </RowStatusContainer>
     ),
@@ -255,6 +257,17 @@ const WorkbookRoot: FC<WorkbookProps> = ({ customValidators }) => {
           ) : (
             <EmptySheetPresenter onOpenMenu={() => setIsDrawerOpen(true)} />
           )
+        }
+        rowSelectionActionBar={
+          activeSheetId && sheetTemplates[activeSheetId] ? (
+            <RowSelectionActionBarContainer
+              onAfterAction={() => sheetRef.current?.focusSheet()}
+            >
+              {(actionBarProps) => (
+                <RowSelectionActionBarPresenter {...actionBarProps} />
+              )}
+            </RowSelectionActionBarContainer>
+          ) : null
         }
         statusBar={
           statusBarProps ? <StatusBarPresenter {...statusBarProps} /> : null

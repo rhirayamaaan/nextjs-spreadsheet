@@ -57,7 +57,10 @@ export type SheetContainerProps = {
     colId: ColumnId;
     onFinishEditing?: () => void;
   }) => ReactNode;
-  renderRowStatus: (statusProps: { rowId: RowId }) => ReactNode;
+  renderRowStatus: (statusProps: {
+    rowId: RowId;
+    rowIndex: number;
+  }) => ReactNode;
   renderColumnHeader: (headerProps: {
     col: AxisLayout;
     resizingId: string | number | bigint | null;
@@ -175,7 +178,10 @@ const SheetInner: FC<
         index: item.index,
         start: item.start,
         size: item.size,
-        status: renderRowStatus({ rowId: item.key as RowId }),
+        status: renderRowStatus({
+          rowId: item.key as RowId,
+          rowIndex: item.index,
+        }),
         cells: composedColumns.map((col) =>
           renderCell({
             row: item.index,

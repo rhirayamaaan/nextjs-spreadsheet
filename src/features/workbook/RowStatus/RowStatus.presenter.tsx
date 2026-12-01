@@ -1,7 +1,7 @@
 import { DotsVerticalIcon } from "@radix-ui/react-icons";
 import { Box, DropdownMenu, Flex, IconButton } from "@radix-ui/themes";
 import clsx from "clsx";
-import type { FC } from "react";
+import type { FC, MouseEvent as ReactMouseEvent } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import type {
   InsertPosition,
@@ -31,49 +31,75 @@ const RowStatusMarker: FC<{ status?: RowStatusType }> = ({
 };
 
 const RowActionMenu: FC<{
-  status: RowStatusType;
+  selectedCount: number;
+  canRevert: boolean;
+  canDelete: boolean;
+  onMenuOpenChange?: (open: boolean) => void;
   onInsertRow: (position: InsertPosition) => void;
   onDuplicateRow: (position: InsertPosition) => void;
   onDeleteRow: () => void;
   onRevertRow: () => void;
-}> = ({ status, onInsertRow, onDuplicateRow, onDeleteRow, onRevertRow }) => {
+}> = ({
+  selectedCount,
+  canRevert,
+  canDelete,
+  onMenuOpenChange,
+  onInsertRow,
+  onDuplicateRow,
+  onDeleteRow,
+  onRevertRow,
+}) => {
   const { t } = useI18n(localMessages);
+  const isMulti = selectedCount > 1;
 
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={onMenuOpenChange}>
       <DropdownMenu.Trigger>
         <IconButton
           variant="ghost"
           size="1"
           color="gray"
           aria-label={t("menuAriaLabel")}
+          onMouseDown={(event) => event.stopPropagation()}
         >
           <DotsVerticalIcon />
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content>
         <DropdownMenu.Item onClick={() => onInsertRow("above")}>
-          {t("insertAbove")}
+          {isMulti
+            ? t("insertMultipleAbove", { count: selectedCount })
+            : t("insertAbove")}
         </DropdownMenu.Item>
         <DropdownMenu.Item onClick={() => onInsertRow("below")}>
-          {t("insertBelow")}
+          {isMulti
+            ? t("insertMultipleBelow", { count: selectedCount })
+            : t("insertBelow")}
         </DropdownMenu.Item>
         <DropdownMenu.Separator />
         <DropdownMenu.Item onClick={() => onDuplicateRow("above")}>
-          {t("duplicateAbove")}
+          {isMulti
+            ? t("duplicateMultipleAbove", { count: selectedCount })
+            : t("duplicateAbove")}
         </DropdownMenu.Item>
         <DropdownMenu.Item onClick={() => onDuplicateRow("below")}>
-          {t("duplicateBelow")}
+          {isMulti
+            ? t("duplicateMultipleBelow", { count: selectedCount })
+            : t("duplicateBelow")}
         </DropdownMenu.Item>
-        <DropdownMenu.Separator />
-        {status !== "none" && (
+        {(canRevert || canDelete) && <DropdownMenu.Separator />}
+        {canRevert && (
           <DropdownMenu.Item onClick={onRevertRow}>
-            {t("revertRow")}
+            {isMulti
+              ? t("revertMultipleRows", { count: selectedCount })
+              : t("revertRow")}
           </DropdownMenu.Item>
         )}
-        {status !== "deleted" && (
+        {canDelete && (
           <DropdownMenu.Item color="red" onClick={onDeleteRow}>
-            {t("deleteRow")}
+            {isMulti
+              ? t("deleteMultipleRows", { count: selectedCount })
+              : t("deleteRow")}
           </DropdownMenu.Item>
         )}
       </DropdownMenu.Content>
@@ -86,6 +112,13 @@ export type RowStatusPresenterProps = {
   popoverId?: string;
   isSubtotal?: boolean;
   isReadOnly?: boolean;
+  isSelected?: boolean;
+  selectedCount?: number;
+  canRevert?: boolean;
+  canDelete?: boolean;
+  onMouseDown?: (event: ReactMouseEvent<HTMLDivElement>) => void;
+  onMouseEnter?: (event: ReactMouseEvent<HTMLDivElement>) => void;
+  onMenuOpenChange?: (open: boolean) => void;
   onInsertRow: (position: InsertPosition) => void;
   onDuplicateRow: (position: InsertPosition) => void;
   onDeleteRow: () => void;
@@ -96,6 +129,13 @@ export const RowStatusPresenter: FC<RowStatusPresenterProps> = ({
   status,
   isSubtotal,
   isReadOnly,
+  isSelected = false,
+  selectedCount = 1,
+  canRevert = status !== "none",
+  canDelete = status !== "deleted",
+  onMouseDown,
+  onMouseEnter,
+  onMenuOpenChange,
   onInsertRow,
   onDuplicateRow,
   onDeleteRow,
@@ -114,11 +154,20 @@ export const RowStatusPresenter: FC<RowStatusPresenterProps> = ({
   }
 
   return (
-    <Flex align="center" width="100%" height="100%">
+    <Flex
+      align="center"
+      justify="between"
+      className={clsx(styles.rowStatus, isSelected && styles.selected)}
+      onMouseDown={onMouseDown}
+      onMouseEnter={onMouseEnter}
+    >
       <RowStatusMarker status={status} />
       {!isReadOnly && (
         <RowActionMenu
-          status={status}
+          selectedCount={selectedCount}
+          canRevert={canRevert}
+          canDelete={canDelete}
+          onMenuOpenChange={onMenuOpenChange}
           onInsertRow={onInsertRow}
           onDuplicateRow={onDuplicateRow}
           onDeleteRow={onDeleteRow}

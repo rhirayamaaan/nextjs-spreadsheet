@@ -20,6 +20,7 @@ import {
   touchedCellsAtom,
 } from "./edit";
 import { activeColumnFiltersAtom, visibleRowOrderAtom } from "./filter";
+import { displayRowOrderAtom } from "./inquiry";
 import { sheetTemplatesAtom } from "./templates";
 import {
   type CellAddress,
@@ -133,87 +134,190 @@ export const addRowAtom = atom(null, (get, set) => {
   set(internalClipboardAtom, null);
 });
 
-export const insertRowAtom = atom(
+/**
+ * 指定された連続行ID群を基準にして、rowOrder 上の隣接連続ブロックへ分割する。
+ * Phase 1 では単一ブロックとして機能し、Phase 2 の非連続選択時にもそのまま拡張可能。
+ */
+const splitIntoContiguousBlocks = (
+  rowIds: RowId[],
+  rowOrder: RowId[],
+): RowId[][] => {
+  const indexMap = new Map<RowId, number>();
+  rowOrder.forEach((id, idx) => {
+    indexMap.set(id, idx);
+  });
+
+  const sorted = rowIds
+    .filter((id) => !isSubtotalRowId(id) && indexMap.has(id))
+    .sort((a, b) => (indexMap.get(a) ?? 0) - (indexMap.get(b) ?? 0));
+
+  if (sorted.length === 0) return [];
+
+  const blocks: RowId[][] = [];
+  let currentBlock: RowId[] = [sorted[0]];
+
+  for (let i = 1; i < sorted.length; i++) {
+    const prevIdx = indexMap.get(sorted[i - 1]) ?? -1;
+    const currIdx = indexMap.get(sorted[i]) ?? -1;
+    if (currIdx === prevIdx + 1) {
+      currentBlock.push(sorted[i]);
+    } else {
+      blocks.push(currentBlock);
+      currentBlock = [sorted[i]];
+    }
+  }
+  blocks.push(currentBlock);
+  return blocks;
+};
+
+/**
+ * 新規作成された行範囲を選択状態に更新するヘルパー（複数行操作時のみ）
+ */
+const selectCreatedRowRange = (
+  get: Getter,
+  set: Setter,
+  createdRowIds: RowId[],
+) => {
+  if (createdRowIds.length <= 1) return;
+  const displayRowOrder = get(displayRowOrderAtom);
+  const columnOrder = get(columnOrderAtom);
+  const firstIdx = displayRowOrder.indexOf(createdRowIds[0]);
+  const lastIdx = displayRowOrder.indexOf(
+    createdRowIds[createdRowIds.length - 1],
+  );
+  if (firstIdx === -1 || lastIdx === -1) return;
+
+  set(selectionAtom, {
+    start: { row: firstIdx, col: 0 },
+    end: { row: lastIdx, col: Math.max(0, columnOrder.length - 1) },
+  });
+};
+
+/**
+ * 連続ブロック単位で新規行（空行または複製行）を一括挿入する共通ヘルパー
+ */
+const insertRowBlocks = (
+  get: Getter,
+  set: Setter,
+  rowIds: RowId[],
+  position: InsertPosition,
+  createRowEdits: (
+    newRowId: RowId,
+    sourceRowId: RowId,
+    anchorId: RowId,
+  ) => Record<string, string>,
+) => {
+  const rowOrder = get(rowOrderAtom);
+  const displayRowOrder = get(displayRowOrderAtom);
+  const blocks = splitIntoContiguousBlocks(rowIds, displayRowOrder);
+  if (blocks.length === 0) return;
+
+  const newRowOrder = [...rowOrder];
+  const nextEdits = { ...get(cellEditsAtom) };
+  const nextStatuses = { ...get(rowStatusesAtom) };
+  const createdRowIds: RowId[] = [];
+
+  // 後ろのブロックから挿入してインデックスのズレを防ぐ
+  for (let b = blocks.length - 1; b >= 0; b--) {
+    const block = blocks[b];
+    const anchorId = position === "above" ? block[0] : block[block.length - 1];
+    const anchorIndex = newRowOrder.indexOf(anchorId);
+    if (anchorIndex === -1) continue;
+
+    const insertIndex = position === "above" ? anchorIndex : anchorIndex + 1;
+    const newIds = block.map((sourceRowId) => {
+      const newId = createRowId();
+      Object.assign(nextEdits, createRowEdits(newId, sourceRowId, anchorId));
+      nextStatuses[newId] = "added";
+      return newId;
+    });
+
+    newRowOrder.splice(insertIndex, 0, ...newIds);
+    createdRowIds.unshift(...newIds);
+  }
+
+  set(rowOrderAtom, newRowOrder);
+  set(cellEditsAtom, nextEdits);
+  set(rowStatusesAtom, nextStatuses);
+  set(internalClipboardAtom, null);
+  selectCreatedRowRange(get, set, createdRowIds);
+};
+
+export const insertRowsAtom = atom(
   null,
   (
     get,
     set,
-    { rowId, position }: { rowId: RowId; position: InsertPosition },
+    { rowIds, position }: { rowIds: RowId[]; position: InsertPosition },
   ) => {
-    const rowOrder = get(rowOrderAtom);
-    const rowIndex = rowOrder.indexOf(rowId);
-    if (rowIndex === -1) return;
-
-    const newId = createRowId();
-    const newRowOrder = [...rowOrder];
-    const insertIndex = position === "above" ? rowIndex : rowIndex + 1;
-    newRowOrder.splice(insertIndex, 0, newId);
-
-    const prefillEdits = resolvePrefillValuesForNewRow(get, newId, rowId);
-
-    set(rowOrderAtom, newRowOrder);
-    set(cellEditsAtom, {
-      ...get(cellEditsAtom),
-      ...prefillEdits,
-    });
-    set(rowStatusesAtom, {
-      ...get(rowStatusesAtom),
-      [newId]: "added",
-    });
-    set(internalClipboardAtom, null);
+    insertRowBlocks(get, set, rowIds, position, (newId, _sourceId, anchorId) =>
+      resolvePrefillValuesForNewRow(get, newId, anchorId),
+    );
   },
 );
 
-export const deleteRowAtom = atom(null, (get, set, rowId: RowId) => {
-  const rowStatuses = get(rowStatusesAtom);
-  set(rowStatusesAtom, {
-    ...rowStatuses,
-    [rowId]: "deleted",
-  });
+export const insertRowAtom = atom(
+  null,
+  (
+    _get,
+    set,
+    { rowId, position }: { rowId: RowId; position: InsertPosition },
+  ) => {
+    set(insertRowsAtom, { rowIds: [rowId], position });
+  },
+);
+
+export const deleteRowsAtom = atom(null, (get, set, rowIds: RowId[]) => {
+  const validIds = rowIds.filter((id) => !isSubtotalRowId(id));
+  if (validIds.length === 0) return;
+
+  const nextStatuses = { ...get(rowStatusesAtom) };
+  for (const rowId of validIds) {
+    nextStatuses[rowId] = "deleted";
+  }
+  set(rowStatusesAtom, nextStatuses);
   set(internalClipboardAtom, null);
 });
 
-const filterOutRowKeys = <T>(
+export const deleteRowAtom = atom(null, (_get, set, rowId: RowId) => {
+  set(deleteRowsAtom, [rowId]);
+});
+
+const hasAnyPrefix = (key: string, prefixes: string[]): boolean =>
+  prefixes.some((prefix) => key.startsWith(prefix));
+
+const filterOutRowPrefixes = <T>(
   record: Record<string, T>,
-  rowPrefix: string,
+  prefixes: string[],
 ): { next: Record<string, T>; changed: boolean } => {
   let changed = false;
   const next: Record<string, T> = {};
   for (const [key, value] of Object.entries(record)) {
-    if (key.startsWith(rowPrefix)) {
+    if (hasAnyPrefix(key, prefixes)) {
       changed = true;
-    } else {
-      next[key] = value;
+      continue;
     }
+    next[key] = value;
   }
   return { next, changed };
 };
 
 /**
- * 行単位で編集・削除などの変更差分および関連エラーを破棄し、修正前の状態へ戻す
+ * 対象行に紐づくセル単位の状態・非同期バリデーションを破棄する
  */
-export const revertRowAtom = atom(null, (get, set, rowId: RowId) => {
-  if (isSubtotalRowId(rowId)) return;
+const clearRowCellStates = (get: Getter, set: Setter, prefixes: string[]) => {
+  const editsResult = filterOutRowPrefixes(get(cellEditsAtom), prefixes);
+  if (editsResult.changed) set(cellEditsAtom, editsResult.next);
 
-  const rowStatuses = get(rowStatusesAtom);
-  const currentStatus = rowStatuses[rowId] ?? "none";
-  if (currentStatus === "none") return;
+  const customResult = filterOutRowPrefixes(
+    get(cellCustomStatusesAtom),
+    prefixes,
+  );
+  if (customResult.changed) set(cellCustomStatusesAtom, customResult.next);
 
-  const rowPrefix = `${rowId}-`;
-
-  const editsResult = filterOutRowKeys(get(cellEditsAtom), rowPrefix);
-  if (editsResult.changed) {
-    set(cellEditsAtom, editsResult.next);
-  }
-
-  const customResult = filterOutRowKeys(get(cellCustomStatusesAtom), rowPrefix);
-  if (customResult.changed) {
-    set(cellCustomStatusesAtom, customResult.next);
-  }
-
-  const asyncErrResult = filterOutRowKeys(
+  const asyncErrResult = filterOutRowPrefixes(
     get(asyncValidationErrorsAtom),
-    rowPrefix,
+    prefixes,
   );
   if (asyncErrResult.changed) {
     set(asyncValidationErrorsAtom, asyncErrResult.next);
@@ -221,84 +325,139 @@ export const revertRowAtom = atom(null, (get, set, rowId: RowId) => {
 
   const touched = get(touchedCellsAtom);
   const nextTouched = new Set(
-    Array.from(touched).filter((k) => !k.startsWith(rowPrefix)),
+    Array.from(touched).filter((k) => !hasAnyPrefix(k, prefixes)),
   );
   if (nextTouched.size !== touched.size) {
     set(touchedCellsAtom, nextTouched);
   }
 
   const validating = get(validatingCellsAtom);
-  let validatingChanged = false;
   const nextValidating = new Set(validating);
   for (const key of validating) {
-    if (key.startsWith(rowPrefix)) {
-      asyncValidationControllers.get(key)?.abort();
-      asyncValidationControllers.delete(key);
-      nextValidating.delete(key);
-      validatingChanged = true;
-    }
+    if (!hasAnyPrefix(key, prefixes)) continue;
+    asyncValidationControllers.get(key)?.abort();
+    asyncValidationControllers.delete(key);
+    nextValidating.delete(key);
   }
-  if (validatingChanged) {
+  if (nextValidating.size !== validating.size) {
     set(validatingCellsAtom, nextValidating);
   }
+};
+
+/**
+ * 行数減少によって選択範囲が範囲外になった場合、有効な最大行へクランプする
+ */
+const clampSelectionToDisplayRows = (get: Getter, set: Setter) => {
+  const selection = get(selectionAtom);
+  if (!selection) return;
+
+  const displayRowOrder = get(displayRowOrderAtom);
+  if (displayRowOrder.length === 0) {
+    set(selectionAtom, null);
+    return;
+  }
+
+  const maxValidRow = displayRowOrder.length - 1;
+  if (selection.start.row <= maxValidRow && selection.end.row <= maxValidRow) {
+    return;
+  }
+
+  set(selectionAtom, {
+    start: {
+      row: Math.min(selection.start.row, maxValidRow),
+      col: selection.start.col,
+    },
+    end: {
+      row: Math.min(selection.end.row, maxValidRow),
+      col: selection.end.col,
+    },
+  });
+};
+
+/**
+ * 複数行単位で編集・削除などの変更差分および関連エラーを破棄し、修正前の状態へ一括で戻す
+ */
+export const revertRowsAtom = atom(null, (get, set, rowIds: RowId[]) => {
+  const rowStatuses = get(rowStatusesAtom);
+  const targetIds = rowIds.filter(
+    (id) => !isSubtotalRowId(id) && (rowStatuses[id] ?? "none") !== "none",
+  );
+  if (targetIds.length === 0) return;
+
+  clearRowCellStates(
+    get,
+    set,
+    targetIds.map((id) => `${id}-`),
+  );
 
   // 新規追加行（既存レコード由来でない行）を戻す場合は行リストからも除外する
   const activeSheetId = get(activeSheetIdAtom);
-  const isNewRow =
-    currentStatus === "added" ||
-    (activeSheetId !== null && parseRowIndex(rowId, activeSheetId) === null);
-  if (isNewRow) {
-    set(rowOrderAtom, (prev) => prev.filter((id) => id !== rowId));
+  const removedNewRowIds = new Set<RowId>();
+  const nextStatuses = { ...rowStatuses };
+
+  for (const rowId of targetIds) {
+    const isNewRow =
+      rowStatuses[rowId] === "added" ||
+      (activeSheetId !== null && parseRowIndex(rowId, activeSheetId) === null);
+    if (isNewRow) removedNewRowIds.add(rowId);
+    delete nextStatuses[rowId];
   }
 
-  const nextStatuses = { ...rowStatuses };
-  delete nextStatuses[rowId];
+  if (removedNewRowIds.size > 0) {
+    set(rowOrderAtom, (prev) => prev.filter((id) => !removedNewRowIds.has(id)));
+  }
   set(rowStatusesAtom, nextStatuses);
-
   set(internalClipboardAtom, null);
+  clampSelectionToDisplayRows(get, set);
 });
 
-export const duplicateRowAtom = atom(
+/**
+ * 行単位で編集・削除などの変更差分および関連エラーを破棄し、修正前の状態へ戻す
+ */
+export const revertRowAtom = atom(null, (_get, set, rowId: RowId) => {
+  set(revertRowsAtom, [rowId]);
+});
+
+const copyEditableRowCells = (
+  get: Getter,
+  sourceRowId: RowId,
+  targetRowId: RowId,
+  columnOrder: ColumnId[],
+  configs: Record<ColumnId, ColumnConfig>,
+): Record<string, string> => {
+  const copiedEdits: Record<string, string> = {};
+  for (const colId of columnOrder) {
+    if (isColumnReadOnly(configs[colId])) continue;
+    const value = get(cellFamily({ rowId: sourceRowId, colId }));
+    if (value !== "") copiedEdits[`${targetRowId}-${colId}`] = value;
+  }
+  return copiedEdits;
+};
+
+export const duplicateRowsAtom = atom(
   null,
   (
     get,
     set,
-    { rowId, position }: { rowId: RowId; position: InsertPosition },
+    { rowIds, position }: { rowIds: RowId[]; position: InsertPosition },
   ) => {
-    const rowOrder = get(rowOrderAtom);
-    const rowIndex = rowOrder.indexOf(rowId);
-    if (rowIndex === -1) return;
-
-    const newId = createRowId();
-    const newRowOrder = [...rowOrder];
-    const insertIndex = position === "above" ? rowIndex : rowIndex + 1;
-    newRowOrder.splice(insertIndex, 0, newId);
-
     const columnOrder = get(columnOrderAtom);
     const configs = get(activeColumnConfigsAtom);
-    const copiedEdits: Record<string, string> = {};
 
-    for (const colId of columnOrder) {
-      const colConfig = configs[colId];
-      if (isColumnReadOnly(colConfig)) {
-        continue;
-      }
-      const value = get(cellFamily({ rowId, colId }));
-      if (value !== "") {
-        copiedEdits[`${newId}-${colId}`] = value;
-      }
-    }
+    insertRowBlocks(get, set, rowIds, position, (newId, sourceRowId) =>
+      copyEditableRowCells(get, sourceRowId, newId, columnOrder, configs),
+    );
+  },
+);
 
-    set(rowOrderAtom, newRowOrder);
-    set(cellEditsAtom, {
-      ...get(cellEditsAtom),
-      ...copiedEdits,
-    });
-    set(rowStatusesAtom, {
-      ...get(rowStatusesAtom),
-      [newId]: "added",
-    });
-    set(internalClipboardAtom, null);
+export const duplicateRowAtom = atom(
+  null,
+  (
+    _get,
+    set,
+    { rowId, position }: { rowId: RowId; position: InsertPosition },
+  ) => {
+    set(duplicateRowsAtom, { rowIds: [rowId], position });
   },
 );
 
@@ -1112,4 +1271,42 @@ export const clearSelectedCellsAtom = atom(null, (get, set) => {
     set(cellEditsAtom, nextEdits);
     set(rowStatusesAtom, nextRowStatuses);
   }
+});
+
+/**
+ * 指定された行範囲（startRow 〜 endRow）の行全体（全列）を選択状態にする
+ */
+export const selectRowRangeAtom = atom(
+  null,
+  (get, set, { startRow, endRow }: { startRow: number; endRow: number }) => {
+    const displayRowOrder = get(displayRowOrderAtom);
+    const columnOrder = get(columnOrderAtom);
+    if (displayRowOrder.length === 0 || columnOrder.length === 0) return;
+
+    const clampedStart = Math.max(
+      0,
+      Math.min(displayRowOrder.length - 1, startRow),
+    );
+    const clampedEnd = Math.max(
+      0,
+      Math.min(displayRowOrder.length - 1, endRow),
+    );
+
+    set(selectionAtom, {
+      start: { row: clampedStart, col: 0 },
+      end: { row: clampedEnd, col: columnOrder.length - 1 },
+    });
+  },
+);
+
+/**
+ * 複数行・複数セルの選択を解除し、開始セルのみの単一選択へ戻す
+ */
+export const collapseSelectionToStartAtom = atom(null, (get, set) => {
+  const selection = get(selectionAtom);
+  if (!selection) return;
+  set(selectionAtom, {
+    start: selection.start,
+    end: selection.start,
+  });
 });

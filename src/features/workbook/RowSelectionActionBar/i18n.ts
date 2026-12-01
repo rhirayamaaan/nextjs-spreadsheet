@@ -1,0 +1,26 @@
+export const rowSelectionActionBarMessages = {
+  ja: {
+    selectedCount: "{count} 行選択中",
+    insert: "行を挿入",
+    insertAbove: "上に {count} 行を挿入",
+    insertBelow: "下に {count} 行を挿入",
+    duplicate: "行を複製",
+    duplicateAbove: "上に {count} 行を複製",
+    duplicateBelow: "下に {count} 行を複製",
+    delete: "削除",
+    revert: "元に戻す",
+    clearSelection: "複数選択を解除",
+  },
+  en: {
+    selectedCount: "{count} rows selected",
+    insert: "Insert",
+    insertAbove: "Insert {count} rows above",
+    insertBelow: "Insert {count} rows below",
+    duplicate: "Duplicate",
+    duplicateAbove: "Duplicate {count} rows above",
+    duplicateBelow: "Duplicate {count} rows below",
+    delete: "Delete",
+    revert: "Revert",
+    clearSelection: "Clear multi-row selection",
+  },
+} as const;

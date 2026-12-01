@@ -6,6 +6,7 @@ export type WorkbookPresenterProps = {
   filterBar?: ReactNode;
   tabs: ReactNode;
   sheet: ReactNode;
+  rowSelectionActionBar?: ReactNode;
   statusBar?: ReactNode;
 };
 
@@ -14,6 +15,7 @@ export const WorkbookPresenter: FC<WorkbookPresenterProps> = ({
   filterBar,
   tabs,
   sheet,
+  rowSelectionActionBar,
   statusBar,
 }) => {
   return (
@@ -21,8 +23,9 @@ export const WorkbookPresenter: FC<WorkbookPresenterProps> = ({
       {toolbar}
       {filterBar}
       {tabs}
-      <Box flexGrow="1" overflow="hidden">
+      <Box flexGrow="1" overflow="hidden" position="relative">
         {sheet}
+        {rowSelectionActionBar}
       </Box>
       {statusBar}
     </Flex>

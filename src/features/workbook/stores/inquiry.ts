@@ -10,11 +10,12 @@ import { sheetTemplatesAtom } from "./templates";
 import {
   type ColumnId,
   createSubtotalRowId,
+  isSubtotalRowId,
   parseRowIndex,
   type RowId,
   type SheetMode,
 } from "./types";
-import { activeSheetIdAtom } from "./ui";
+import { activeSheetIdAtom, selectionAtom } from "./ui";
 
 // sheetId -> SheetMode ("edit" | "inquiry")
 export const sheetModeAtom = atom<Record<string, SheetMode>>({});
@@ -183,4 +184,45 @@ export const subtotalCellValueFamily = atomFamily(
       return map[rowId]?.[colId] ?? "";
     }),
   (a, b) => a.rowId === b.rowId && a.colId === b.colId,
+);
+
+/**
+ * 現在の選択範囲（selectionAtom）に含まれる操作可能な行ID一覧（小計行は除外）
+ */
+export const selectedRowIdsAtom = atom<RowId[]>((get) => {
+  const selection = get(selectionAtom);
+  if (!selection) return [];
+
+  const displayRowOrder = get(displayRowOrderAtom);
+  if (displayRowOrder.length === 0) return [];
+
+  const minRow = Math.max(0, Math.min(selection.start.row, selection.end.row));
+  const maxRow = Math.min(
+    displayRowOrder.length - 1,
+    Math.max(selection.start.row, selection.end.row),
+  );
+
+  const ids: RowId[] = [];
+  for (let r = minRow; r <= maxRow; r++) {
+    const rowId = displayRowOrder[r];
+    if (rowId && !isSubtotalRowId(rowId)) {
+      ids.push(rowId);
+    }
+  }
+  return ids;
+});
+
+/**
+ * 指定された表示行インデックスが現在の選択範囲に含まれているかを返す selector family
+ */
+export const isRowSelectedFamily = atomFamily(
+  (rowIndex: number) =>
+    atom((get) => {
+      const selection = get(selectionAtom);
+      if (!selection) return false;
+      const minRow = Math.min(selection.start.row, selection.end.row);
+      const maxRow = Math.max(selection.start.row, selection.end.row);
+      return rowIndex >= minRow && rowIndex <= maxRow;
+    }),
+  (a, b) => a === b,
 );
