@@ -65,38 +65,38 @@ const RowActionMenu: FC<{
           <DotsVerticalIcon />
         </IconButton>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content>
-        <DropdownMenu.Item onClick={() => onInsertRow("above")}>
+      <DropdownMenu.Content onMouseDown={(event) => event.stopPropagation()}>
+        <DropdownMenu.Item onSelect={() => onInsertRow("above")}>
           {isMulti
             ? t("insertMultipleAbove", { count: selectedCount })
             : t("insertAbove")}
         </DropdownMenu.Item>
-        <DropdownMenu.Item onClick={() => onInsertRow("below")}>
+        <DropdownMenu.Item onSelect={() => onInsertRow("below")}>
           {isMulti
             ? t("insertMultipleBelow", { count: selectedCount })
             : t("insertBelow")}
         </DropdownMenu.Item>
         <DropdownMenu.Separator />
-        <DropdownMenu.Item onClick={() => onDuplicateRow("above")}>
+        <DropdownMenu.Item onSelect={() => onDuplicateRow("above")}>
           {isMulti
             ? t("duplicateMultipleAbove", { count: selectedCount })
             : t("duplicateAbove")}
         </DropdownMenu.Item>
-        <DropdownMenu.Item onClick={() => onDuplicateRow("below")}>
+        <DropdownMenu.Item onSelect={() => onDuplicateRow("below")}>
           {isMulti
             ? t("duplicateMultipleBelow", { count: selectedCount })
             : t("duplicateBelow")}
         </DropdownMenu.Item>
         {(canRevert || canDelete) && <DropdownMenu.Separator />}
         {canRevert && (
-          <DropdownMenu.Item onClick={onRevertRow}>
+          <DropdownMenu.Item onSelect={onRevertRow}>
             {isMulti
               ? t("revertMultipleRows", { count: selectedCount })
               : t("revertRow")}
           </DropdownMenu.Item>
         )}
         {canDelete && (
-          <DropdownMenu.Item color="red" onClick={onDeleteRow}>
+          <DropdownMenu.Item color="red" onSelect={onDeleteRow}>
             {isMulti
               ? t("deleteMultipleRows", { count: selectedCount })
               : t("deleteRow")}

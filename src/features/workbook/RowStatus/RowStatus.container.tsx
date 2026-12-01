@@ -89,6 +89,13 @@ export const RowStatusContainer: FC<Props> = memo(
     const handleMouseDown = useCallback(
       (event: ReactMouseEvent<HTMLDivElement>) => {
         if (event.button !== 0) return;
+        // Portal 内のドロップダウンメニュー等からの React バブリングを除外する
+        if (
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        ) {
+          return;
+        }
         event.preventDefault();
 
         if (store.get(activeCellAtom) !== null) {
@@ -124,6 +131,12 @@ export const RowStatusContainer: FC<Props> = memo(
       (event: ReactMouseEvent<HTMLDivElement>) => {
         if (event.buttons !== 1) return;
         if (store.get(workbookStatusAtom) !== "selecting") return;
+        if (
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        ) {
+          return;
+        }
         extendActiveRowRange({ endRow: rowIndex });
       },
       [extendActiveRowRange, rowIndex, store],
