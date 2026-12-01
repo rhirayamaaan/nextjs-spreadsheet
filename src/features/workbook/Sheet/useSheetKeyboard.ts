@@ -45,6 +45,7 @@ export type UseSheetKeyboardParams = {
   onClearCopyMode?: () => void;
   hasMultiRangeSelection?: boolean;
   onCollapseSelection?: () => void;
+  onSelectAllRows?: () => void;
 };
 
 export const useSheetKeyboard = ({
@@ -64,6 +65,7 @@ export const useSheetKeyboard = ({
   onClearCopyMode,
   hasMultiRangeSelection = false,
   onCollapseSelection,
+  onSelectAllRows,
 }: UseSheetKeyboardParams) => {
   const activeRange = getActiveSelectionRange(selection);
 
@@ -120,6 +122,25 @@ export const useSheetKeyboard = ({
 
   const processKeyAction = useCallback(
     (event: KeyActionTarget) => {
+      if (
+        activeCell === null &&
+        onSelectAllRows &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "a"
+      ) {
+        const isModalOpen =
+          typeof document !== "undefined" &&
+          document.querySelector('[role="dialog"], [role="alertdialog"]') !==
+            null;
+        if (!isModalOpen) {
+          event.preventDefault();
+          onSelectAllRows();
+          return;
+        }
+      }
+
       if (!activeRange) return;
 
       // セル編集中（input等）からの Enter / Tab / Escape バブリング時は
@@ -235,6 +256,7 @@ export const useSheetKeyboard = ({
       onClearCopyMode,
       hasMultiRangeSelection,
       onCollapseSelection,
+      onSelectAllRows,
       parentRef,
     ],
   );
@@ -249,7 +271,13 @@ export const useSheetKeyboard = ({
   // フォーカスが document.body に外れた場合のキーボード操作フォールバック
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (!activeRange) return;
+      const isSelectAllShortcut =
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "a";
+
+      if (!activeRange && !isSelectAllShortcut) return;
 
       const activeEl = document.activeElement;
       const isFocusedOnOtherControl =
@@ -264,6 +292,7 @@ export const useSheetKeyboard = ({
 
       if (activeEl === document.body) {
         const isTargetKey =
+          isSelectAllShortcut ||
           [
             "ArrowUp",
             "ArrowDown",

@@ -14,6 +14,8 @@ export const sheetMessages = {
     editParentColumn: "親列の設定を編集",
     addPulldown: "プルダウン設定を追加...",
     defaultColumnName: "列 {index}",
+    selectAllRows: "すべての行を選択 (Ctrl/Cmd+A)",
+    clearRowSelection: "行の選択を解除",
   },
   en: {
     lookupBadge: "Lookup",
@@ -30,5 +32,7 @@ export const sheetMessages = {
     editParentColumn: "Edit parent column settings",
     addPulldown: "Add pulldown settings...",
     defaultColumnName: "Column {index}",
+    selectAllRows: "Select all rows (Ctrl/Cmd+A)",
+    clearRowSelection: "Clear row selection",
   },
 } as const;

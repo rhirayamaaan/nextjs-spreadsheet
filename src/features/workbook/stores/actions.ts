@@ -1489,3 +1489,18 @@ export const collapseSelectionToStartAtom = atom(null, (get, set) => {
   if (!active) return;
   set(selectionAtom, [{ start: active.start, end: active.start }]);
 });
+
+/**
+ * 表示中の全行（全列）を選択状態にする
+ */
+export const selectAllRowsAtom = atom(null, (get, set) => {
+  const displayRowOrder = get(displayRowOrderAtom);
+  const columnOrder = get(columnOrderAtom);
+  if (displayRowOrder.length === 0 || columnOrder.length === 0) return;
+  if (!displayRowOrder.some((id) => !isSubtotalRowId(id))) return;
+
+  set(selectRowRangeAtom, {
+    startRow: 0,
+    endRow: displayRowOrder.length - 1,
+  });
+});

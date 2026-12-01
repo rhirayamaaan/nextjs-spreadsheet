@@ -1,3 +1,5 @@
+import { Tooltip } from "@radix-ui/themes";
+import clsx from "clsx";
 import {
   type FC,
   type KeyboardEvent,
@@ -273,6 +275,9 @@ SheetBody.displayName = "SheetBody";
 type HeaderProps = {
   columns: AxisLayout[];
   totalWidth: number;
+  isAllRowsSelected?: boolean;
+  hasSelectableRows?: boolean;
+  onToggleSelectAll?: () => void;
   onChangeColumnWidth: (id: string | number | bigint, width: number) => void;
   renderHeaderCell: (
     col: AxisLayout,
@@ -287,9 +292,13 @@ type HeaderProps = {
 const SheetHeader: FC<HeaderProps> = ({
   columns,
   totalWidth,
+  isAllRowsSelected = false,
+  hasSelectableRows = true,
+  onToggleSelectAll,
   onChangeColumnWidth,
   renderHeaderCell,
 }) => {
+  const { t } = useI18n(sheetMessages);
   const [resizing, setResizing] = useState<{
     id: string | number | bigint;
     startX: number;
@@ -353,7 +362,38 @@ const SheetHeader: FC<HeaderProps> = ({
         <div
           className={styles.sheet__headerStatusCorner}
           style={{ width: `${STATUS_COL_WIDTH}px` }}
-        />
+        >
+          <Tooltip
+            content={
+              isAllRowsSelected ? t("clearRowSelection") : t("selectAllRows")
+            }
+          >
+            <button
+              type="button"
+              className={clsx(
+                styles.sheet__selectAllButton,
+                isAllRowsSelected && styles["sheet__selectAllButton--selected"],
+              )}
+              disabled={!hasSelectableRows}
+              aria-label={
+                isAllRowsSelected ? t("clearRowSelection") : t("selectAllRows")
+              }
+              aria-pressed={isAllRowsSelected}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={onToggleSelectAll}
+            >
+              <svg
+                className={styles.sheet__selectAllTriangle}
+                width="10"
+                height="10"
+                viewBox="0 0 10 10"
+                aria-hidden="true"
+              >
+                <path d="M10 0v10H0L10 0z" fill="currentColor" />
+              </svg>
+            </button>
+          </Tooltip>
+        </div>
         <div
           className={styles.sheet__headerColumns}
           style={{ width: `${totalWidth}px` }}
@@ -425,7 +465,14 @@ const SheetFooter: FC<FooterProps> = ({
 };
 
 export type SheetPresenterProps = BodyProps &
-  Pick<HeaderProps, "onChangeColumnWidth" | "renderHeaderCell"> & {
+  Pick<
+    HeaderProps,
+    | "onChangeColumnWidth"
+    | "renderHeaderCell"
+    | "isAllRowsSelected"
+    | "hasSelectableRows"
+    | "onToggleSelectAll"
+  > & {
     ref: Ref<HTMLDivElement>;
     hasFooter?: boolean;
     renderFooterCell?: (col: AxisLayout) => ReactNode;
@@ -443,6 +490,9 @@ export const SheetPresenter: FC<SheetPresenterProps> = ({
   copyRange,
   getRowLayout,
   getColumnLayout,
+  isAllRowsSelected,
+  hasSelectableRows,
+  onToggleSelectAll,
   onChangeColumnWidth,
   renderHeaderCell,
   hasFooter,
@@ -474,6 +524,9 @@ export const SheetPresenter: FC<SheetPresenterProps> = ({
         <SheetHeader
           columns={columns}
           totalWidth={totalWidth}
+          isAllRowsSelected={isAllRowsSelected}
+          hasSelectableRows={hasSelectableRows}
+          onToggleSelectAll={onToggleSelectAll}
           onChangeColumnWidth={onChangeColumnWidth}
           renderHeaderCell={renderHeaderCell}
         />

@@ -22,6 +22,7 @@ import { sheetRecordsQuery } from "../services/sheetRecords/sheetRecords.query";
 import {
   activeColumnSummaryValuesAtom,
   activeSheetModeAtom,
+  type CellRange,
   type ColumnId,
   clearCopyModeAtom,
   clearSelectedCellsAtom,
@@ -29,9 +30,12 @@ import {
   hasActiveColumnTotalsAtom,
   internalClipboardAtom,
   isColumnId,
+  isSubtotalRowId,
   moveSelectionAtom,
   type RowId,
+  type Selection,
   type SheetTemplate,
+  selectAllRowsAtom,
 } from "../stores";
 import { sheetMessages } from "./i18n";
 import {
@@ -81,6 +85,44 @@ const SheetPrefetcher: FC<{ sheetId: string }> = ({ sheetId }) => {
   return null;
 };
 
+const isFullColumnRange = (range: CellRange, lastCol: number): boolean =>
+  Math.min(range.start.col, range.end.col) === 0 &&
+  Math.max(range.start.col, range.end.col) === lastCol;
+
+const isRowInRange = (range: CellRange, rowIndex: number): boolean => {
+  const minRow = Math.min(range.start.row, range.end.row);
+  const maxRow = Math.max(range.start.row, range.end.row);
+  return rowIndex >= minRow && rowIndex <= maxRow;
+};
+
+const checkAllRowsSelected = (
+  selection: Selection,
+  displayRowOrder: RowId[],
+  columnCount: number,
+): boolean => {
+  if (columnCount === 0) return false;
+  const fullColRanges = selection.filter((range) =>
+    isFullColumnRange(range, columnCount - 1),
+  );
+  if (fullColRanges.length === 0) return false;
+
+  let hasSelectableRow = false;
+  for (let i = 0; i < displayRowOrder.length; i++) {
+    if (isSubtotalRowId(displayRowOrder[i])) continue;
+    hasSelectableRow = true;
+    if (!fullColRanges.some((range) => isRowInRange(range, i))) return false;
+  }
+  return hasSelectableRow;
+};
+
+const blurActiveInput = () => {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return;
+  if (active.tagName === "INPUT" || active.tagName === "TEXTAREA") {
+    active.blur();
+  }
+};
+
 const SheetInner: FC<
   SheetContainerProps & { sheetRef?: ForwardedRef<SheetHandle> }
 > = ({
@@ -97,6 +139,7 @@ const SheetInner: FC<
   const collapseSelection = useSetAtom(collapseSelectionToStartAtom);
   const internalClipboard = useAtomValue(internalClipboardAtom);
   const clearCopyMode = useSetAtom(clearCopyModeAtom);
+  const selectAllRows = useSetAtom(selectAllRowsAtom);
 
   // 1. 仮想スクロール & レイアウト計測 Hook
   const {
@@ -127,6 +170,43 @@ const SheetInner: FC<
     handleChangeColumnWidth,
   } = useSheetColumns();
 
+  const hasSelectableRows = useMemo(
+    () => displayRowOrder.some((id) => !isSubtotalRowId(id)),
+    [displayRowOrder],
+  );
+
+  const isAllRowsSelected = useMemo(
+    () => checkAllRowsSelected(selection, displayRowOrder, columnOrder.length),
+    [selection, displayRowOrder, columnOrder.length],
+  );
+
+  const handleSelectAllRows = useCallback(() => {
+    selectAllRows();
+    focusSheet();
+  }, [selectAllRows, focusSheet]);
+
+  const handleToggleSelectAll = useCallback(() => {
+    if (!hasSelectableRows) return;
+    if (activeCell !== null) {
+      blurActiveInput();
+      setActiveCell(null);
+    }
+    if (isAllRowsSelected) {
+      collapseSelection();
+    } else {
+      selectAllRows();
+    }
+    focusSheet();
+  }, [
+    activeCell,
+    collapseSelection,
+    focusSheet,
+    hasSelectableRows,
+    isAllRowsSelected,
+    selectAllRows,
+    setActiveCell,
+  ]);
+
   // 3. キーボードナビゲーション & 追従スクロール Hook
   const { handleKeyDown } = useSheetKeyboard({
     parentRef,
@@ -145,6 +225,7 @@ const SheetInner: FC<
     onClearCopyMode: clearCopyMode,
     hasMultiRangeSelection: selection.length > 1,
     onCollapseSelection: collapseSelection,
+    onSelectAllRows: handleSelectAllRows,
   });
 
   // 4. クリップボード貼り付け & 選択終了監視 Hook
@@ -260,6 +341,9 @@ const SheetInner: FC<
           totalHeight: rowVirtualizer.getTotalSize(),
           getRowLayout,
           getColumnLayout,
+          isAllRowsSelected,
+          hasSelectableRows,
+          onToggleSelectAll: handleToggleSelectAll,
           onChangeColumnWidth: handleChangeColumnWidth,
           renderHeaderCell,
           hasFooter,
