@@ -4,15 +4,13 @@ import { useCallback, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import {
   activeColumnConfigsAtom,
-  activeColumnSummaryValuesAtom,
   activeSheetIdAtom,
   baseCellValuesAtom,
   cellEditsAtom,
   columnNamesAtom,
   columnOrderAtom,
   getLookupValue,
-  hasActiveColumnTotalsAtom,
-  rowOrderAtom,
+  visibleRowOrderAtom,
 } from "../stores";
 import { toolbarMessages } from "./i18n";
 
@@ -27,12 +25,10 @@ export const useExportExcel = () => {
 
     setIsExporting(true);
     try {
-      const rowOrder = store.get(rowOrderAtom);
+      const rowOrder = store.get(visibleRowOrderAtom);
       const colOrder = store.get(columnOrderAtom);
       const baseValues = store.get(baseCellValuesAtom);
       const edits = store.get(cellEditsAtom);
-      const hasTotals = store.get(hasActiveColumnTotalsAtom);
-      const summaryValues = store.get(activeColumnSummaryValuesAtom);
       const columnConfigs = store.get(activeColumnConfigsAtom);
       const columnNames = store.get(columnNamesAtom);
 
@@ -74,14 +70,6 @@ export const useExportExcel = () => {
           rowData.push(value);
         }
         data.push(rowData);
-      }
-
-      // Append total row if totals are enabled
-      if (hasTotals) {
-        const totalRowData: string[] = exportColOrder.map(
-          (colId) => summaryValues[colId] ?? "",
-        );
-        data.push(totalRowData);
       }
 
       // Create a new workbook and add a worksheet
