@@ -1,11 +1,7 @@
-import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { useAtom, useSetAtom, useStore } from "jotai";
 import jsPDF from "jspdf";
 import autoTable, { type Styles } from "jspdf-autotable";
-import { useCallback, useMemo, useState } from "react";
-import { useCurrentLocale } from "@/i18n/context";
-import { generateReportPdf } from "../PdfPreview/reportPdfGenerator";
-import { reportLayoutQuery } from "../services/reportLayout/reportLayout.query";
-import { localizeReportLayout } from "../services/reportLayout/reportLayout.types";
+import { useCallback, useState } from "react";
 import {
   activeColumnConfigsAtom,
   activeSheetIdAtom,
@@ -15,11 +11,9 @@ import {
   columnOrderAtom,
   columnWidthOverridesAtom,
   getLookupValue,
-  pdfPreviewTypeAtom,
   pdfPreviewUrlAtom,
   rowOrderAtom,
   viewModeAtom,
-  visibleRecordsAtom,
 } from "../stores";
 
 const NOTO_SANS_JP_REGULAR_TTF = "/fonts/NotoSansJP-Regular.ttf";
@@ -29,21 +23,10 @@ const initialColumnStyles: Record<string, Partial<Styles>> = {};
 
 export const useExportPdf = () => {
   const store = useStore();
-  const { locale } = useCurrentLocale();
   const [activeSheetId] = useAtom(activeSheetIdAtom);
-  const reportLayout = useAtomValue(
-    reportLayoutQuery.sync(activeSheetId ?? ""),
-  );
-  const [records] = useAtom(visibleRecordsAtom);
-
-  const localizedReportLayout = useMemo(() => {
-    return reportLayout ? localizeReportLayout(reportLayout, locale) : null;
-  }, [reportLayout, locale]);
 
   const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const [isExportingReportPdf, setIsExportingReportPdf] = useState(false);
   const setPdfPreviewUrl = useSetAtom(pdfPreviewUrlAtom);
-  const setPdfPreviewType = useSetAtom(pdfPreviewTypeAtom);
   const setViewMode = useSetAtom(viewModeAtom);
 
   const fetchFontAsBase64 = useCallback(
@@ -171,7 +154,7 @@ export const useExportPdf = () => {
     return { doc, filename: `${activeSheetId}.pdf` };
   }, [activeSheetId, store, fetchFontAsBase64]);
 
-  // 1. 通常の表PDFプレビュー
+  // 通常の表PDFプレビュー
   const previewCurrentSheetPdf = useCallback(async () => {
     setIsExportingPdf(true);
     try {
@@ -179,7 +162,6 @@ export const useExportPdf = () => {
       if (result) {
         const blob = result.doc.output("blob");
         const url = URL.createObjectURL(blob);
-        setPdfPreviewType("table");
         setPdfPreviewUrl(url);
         setViewMode("pdf-preview");
       }
@@ -189,82 +171,10 @@ export const useExportPdf = () => {
     } finally {
       setIsExportingPdf(false);
     }
-  }, [generateDefaultPdf, setPdfPreviewType, setPdfPreviewUrl, setViewMode]);
-
-  // 2. 帳票PDFプレビュー
-  const previewCurrentSheetReportPdf = useCallback(async () => {
-    if (!localizedReportLayout || !records || records.length === 0) return;
-    setIsExportingReportPdf(true);
-    try {
-      const result = await generateReportPdf(localizedReportLayout, records, {
-        includeSummary: true,
-        includeDetails: true,
-      });
-      if (result) {
-        const blob = result.doc.output("blob");
-        const url = URL.createObjectURL(blob);
-        setPdfPreviewType("report");
-        setPdfPreviewUrl(url);
-        setViewMode("pdf-preview");
-      }
-    } catch (error) {
-      console.error("Report PDF preview generation failed", error);
-      alert("Report PDF preview generation failed");
-    } finally {
-      setIsExportingReportPdf(false);
-    }
-  }, [
-    localizedReportLayout,
-    records,
-    setPdfPreviewType,
-    setPdfPreviewUrl,
-    setViewMode,
-  ]);
-
-  const hasReportLayout = Boolean(reportLayout);
-  const columnNames = store.get(columnNamesAtom);
-
-  const { isPreconditionSatisfied, unfulfilledFilterLabels } = useMemo(() => {
-    if (!reportLayout) {
-      return { isPreconditionSatisfied: false, unfulfilledFilterLabels: [] };
-    }
-    if (!records || records.length === 0) {
-      return { isPreconditionSatisfied: false, unfulfilledFilterLabels: [] };
-    }
-
-    const requiredFields = reportLayout.requiredSingleFilters ?? [];
-    if (requiredFields.length === 0) {
-      return { isPreconditionSatisfied: true, unfulfilledFilterLabels: [] };
-    }
-
-    const unfulfilled: string[] = [];
-    for (const field of requiredFields) {
-      const uniqueValues = new Set(
-        records.map((r) => r[field]).filter(Boolean),
-      );
-      if (uniqueValues.size !== 1) {
-        unfulfilled.push(
-          (columnNames as Record<string, string>)[field] || field,
-        );
-      }
-    }
-
-    return {
-      isPreconditionSatisfied: unfulfilled.length === 0,
-      unfulfilledFilterLabels: unfulfilled,
-    };
-  }, [reportLayout, records, columnNames]);
-
-  const isReportPdfDisabled = !hasReportLayout || !isPreconditionSatisfied;
+  }, [generateDefaultPdf, setPdfPreviewUrl, setViewMode]);
 
   return {
     previewCurrentSheetPdf,
-    previewCurrentSheetReportPdf,
     isExportingPdf,
-    isExportingReportPdf,
-    hasReportLayout,
-    isPreconditionSatisfied,
-    unfulfilledFilterLabels,
-    isReportPdfDisabled,
   };
 };

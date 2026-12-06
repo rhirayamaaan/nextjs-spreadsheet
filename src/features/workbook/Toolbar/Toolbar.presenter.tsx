@@ -4,7 +4,6 @@ import {
   DownloadIcon,
   EyeOpenIcon,
   FileTextIcon,
-  ReaderIcon,
 } from "@radix-ui/react-icons";
 import {
   Badge,
@@ -30,14 +29,10 @@ export type ToolbarPresenterProps = {
   onModeChange?: (mode: SheetMode) => void;
   onExport: () => void | Promise<void>;
   onPreviewPdf: () => void | Promise<void>;
-  onPreviewReportPdf?: () => void | Promise<void>;
   onSave?: () => void | Promise<void>;
   onOpenMenu?: () => void;
   isExportingExcel?: boolean;
   isExportingPdf?: boolean;
-  isExportingReportPdf?: boolean;
-  isReportPdfDisabled?: boolean;
-  reportPdfDisabledReason?: string;
   isSaving?: boolean;
 };
 
@@ -47,13 +42,9 @@ export const ToolbarPresenter: FC<ToolbarPresenterProps> = ({
   onModeChange,
   onExport,
   onPreviewPdf,
-  onPreviewReportPdf,
   onSave,
   isExportingExcel,
   isExportingPdf,
-  isExportingReportPdf,
-  isReportPdfDisabled,
-  reportPdfDisabledReason,
   isSaving,
 }) => {
   const { t } = useI18n(toolbarMessages);
@@ -70,8 +61,7 @@ export const ToolbarPresenter: FC<ToolbarPresenterProps> = ({
     [setLocale],
   );
 
-  const isExporting =
-    isExportingExcel || isExportingPdf || isExportingReportPdf;
+  const isExporting = isExportingExcel || isExportingPdf;
 
   const isSaveDisabled = !hasActiveSheet || isSaving || sheetMode === "inquiry";
 
@@ -111,38 +101,6 @@ export const ToolbarPresenter: FC<ToolbarPresenterProps> = ({
               <FileTextIcon />
               {t("printPreview")}
             </DropdownMenu.Item>
-            {onPreviewReportPdf && (
-              <DropdownMenu.Item
-                onClick={onPreviewReportPdf}
-                disabled={isExportingReportPdf || isReportPdfDisabled}
-                style={
-                  isReportPdfDisabled && reportPdfDisabledReason
-                    ? {
-                        height: "auto",
-                        minHeight: 36,
-                        paddingTop: 8,
-                        paddingBottom: 8,
-                        alignItems: "flex-start",
-                      }
-                    : undefined
-                }
-                title={
-                  isReportPdfDisabled ? reportPdfDisabledReason : undefined
-                }
-              >
-                <div className={styles.reportMenuItemContent}>
-                  <div className={styles.reportMenuItemTitle}>
-                    <ReaderIcon />
-                    {t("reportPreview")}
-                  </div>
-                  {isReportPdfDisabled && reportPdfDisabledReason && (
-                    <span className={styles.reportMenuItemHint}>
-                      {reportPdfDisabledReason}
-                    </span>
-                  )}
-                </div>
-              </DropdownMenu.Item>
-            )}
           </DropdownMenu.Content>
         </DropdownMenu.Root>
 

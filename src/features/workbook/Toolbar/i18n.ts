@@ -6,11 +6,6 @@ export const toolbarMessages = {
     exportToExcel: '"{sheetName}" をExcelに出力',
     generatingPdf: '"{sheetName}" のPDFを生成中...',
     printPreview: "印刷プレビュー (PDF)",
-    generatingReportPdf: '"{sheetName}" の帳票PDFを生成中...',
-    reportPreview: "帳票プレビュー (PDF)",
-    reportPdfRequiresFilter: "必須項目をそれぞれ1つに絞り込んでください",
-    reportPdfRequiresSpecificFilter:
-      '"{fields}" をそれぞれ1つに絞り込んでください',
     defaultSheetName: "シート",
     save: "保存",
     saving: "保存中...",
@@ -34,11 +29,6 @@ export const toolbarMessages = {
     exportToExcel: 'Export "{sheetName}" to Excel',
     generatingPdf: 'Generating "{sheetName}" PDF...',
     printPreview: "Print Preview (PDF)",
-    generatingReportPdf: 'Generating "{sheetName}" Report PDF...',
-    reportPreview: "Report Preview (PDF)",
-    reportPdfRequiresFilter: "Please filter required fields to a single value",
-    reportPdfRequiresSpecificFilter:
-      'Please filter "{fields}" to a single value',
     defaultSheetName: "Sheet",
     save: "Save",
     saving: "Saving...",

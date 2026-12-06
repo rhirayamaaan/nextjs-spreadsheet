@@ -34,24 +34,3 @@
   gap: 4px;
   font-weight: 500;
 }
-
-.reportMenuItemContent {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-}
-
-.reportMenuItemTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.reportMenuItemHint {
-  font-size: var(--font-size-1);
-  color: var(--gray-9);
-  line-height: 1.4;
-  white-space: normal;
-  word-break: break-word;
-}
