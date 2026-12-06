@@ -15,10 +15,9 @@ import {
   Select,
   Tooltip,
 } from "@radix-ui/themes";
-import { type FC, useCallback } from "react";
-import { useCurrentLocale } from "@/i18n/context";
+import type { FC } from "react";
+import type { Locale } from "@/i18n/types";
 import { useI18n } from "@/i18n/useI18n";
-import { isLocale } from "@/i18n/utils";
 import type { SheetMode } from "../stores/types";
 import { toolbarMessages } from "./i18n";
 import styles from "./Toolbar.module.css";
@@ -33,6 +32,9 @@ export type ToolbarPresenterProps = {
   onPreviewReportPdf?: () => void | Promise<void>;
   onSave?: () => void | Promise<void>;
   onOpenMenu?: () => void;
+  locale: Locale;
+  onLocaleChange: (locale: string) => void;
+  isLocalePending?: boolean;
   isExportingExcel?: boolean;
   isExportingPdf?: boolean;
   isExportingReportPdf?: boolean;
@@ -49,6 +51,9 @@ export const ToolbarPresenter: FC<ToolbarPresenterProps> = ({
   onPreviewPdf,
   onPreviewReportPdf,
   onSave,
+  locale,
+  onLocaleChange,
+  isLocalePending,
   isExportingExcel,
   isExportingPdf,
   isExportingReportPdf,
@@ -57,18 +62,6 @@ export const ToolbarPresenter: FC<ToolbarPresenterProps> = ({
   isSaving,
 }) => {
   const { t } = useI18n(toolbarMessages);
-  const { locale, setLocale, isPending } = useCurrentLocale();
-
-  const handleChangeLocale = useCallback(
-    (value: string) => {
-      if (!isLocale(value)) {
-        return;
-      }
-
-      setLocale(value);
-    },
-    [setLocale],
-  );
 
   const isExporting =
     isExportingExcel || isExportingPdf || isExportingReportPdf;
@@ -184,8 +177,8 @@ export const ToolbarPresenter: FC<ToolbarPresenterProps> = ({
       <div className={styles.actionGroup}>
         <Select.Root
           value={locale}
-          disabled={isPending}
-          onValueChange={handleChangeLocale}
+          disabled={isLocalePending}
+          onValueChange={onLocaleChange}
         >
           <Select.Trigger />
           <Select.Content>

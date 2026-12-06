@@ -1,6 +1,8 @@
 import { useAtom, useAtomValue } from "jotai";
 import { useCallback } from "react";
+import { useCurrentLocale } from "@/i18n/context";
 import { useI18n } from "@/i18n/useI18n";
+import { isLocale } from "@/i18n/utils";
 import { useAccessLog } from "@/lib/analytics/useAccessLog";
 import { activeSheetIdAtom, activeSheetModeAtom } from "../stores";
 import type { SheetMode } from "../stores/types";
@@ -25,6 +27,7 @@ export const useToolbar = ({
   isSaving,
 }: UseToolbarParams): ToolbarPresenterProps => {
   const { t } = useI18n(toolbarMessages);
+  const { locale, setLocale, isPending: isLocalePending } = useCurrentLocale();
   const activeSheetId = useAtomValue(activeSheetIdAtom);
   const [sheetMode, setSheetMode] = useAtom(activeSheetModeAtom);
   const { track, wrapClick } = useAccessLog();
@@ -62,6 +65,21 @@ export const useToolbar = ({
     [activeSheetId, setSheetMode, track],
   );
 
+  const handleLocaleChange = useCallback(
+    (value: string) => {
+      if (!isLocale(value) || value === locale) {
+        return;
+      }
+
+      track("common/locale/change", {
+        from: locale,
+        to: value,
+      });
+      setLocale(value);
+    },
+    [locale, setLocale, track],
+  );
+
   return {
     sheetName,
     hasActiveSheet,
@@ -86,6 +104,9 @@ export const useToolbar = ({
     onOpenMenu: onOpenMenu
       ? wrapClick("workbook/menu/open", { sheetId: activeSheetId }, onOpenMenu)
       : undefined,
+    locale,
+    onLocaleChange: handleLocaleChange,
+    isLocalePending,
     isExportingExcel,
     isExportingPdf,
     isExportingReportPdf,
