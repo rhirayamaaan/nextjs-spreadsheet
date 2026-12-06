@@ -48,6 +48,7 @@ import { ToolbarPresenter } from "./Toolbar/Toolbar.presenter";
 import { useToolbar } from "./Toolbar/useToolbar.container";
 import { useColumnModals } from "./useColumnModals.container";
 import { useSheetLoader } from "./useSheetLoader.container";
+import { useSheetViewTracker } from "./useSheetViewTracker.container";
 import { useWorkbookSave } from "./useWorkbookSave.container";
 import type { CustomValidatorRegistry } from "./validators";
 import { WorkbookPresenter } from "./Workbook.presenter";
@@ -87,6 +88,7 @@ const WorkbookRoot: FC<WorkbookProps> = ({ customValidators }) => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const [viewMode] = useAtom(viewModeAtom);
+  useSheetViewTracker({ activeSheetId, viewMode });
   const pdfPreviewProps = usePdfPreview();
 
   const { t } = useI18n(localMessages);

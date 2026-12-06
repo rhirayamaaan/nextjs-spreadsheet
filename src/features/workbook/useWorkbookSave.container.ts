@@ -1,5 +1,6 @@
 import { useSetAtom, useStore } from "jotai";
 import { useCallback, useState } from "react";
+import { useAccessLog } from "@/lib/analytics/useAccessLog";
 import { ApiError } from "@/lib/query";
 import { applyEditsToRecords } from "./logics/business/buildSheetData";
 import {
@@ -48,6 +49,7 @@ export const useWorkbookSave = ({
   onValidationError,
 }: UseWorkbookSaveOptions): UseWorkbookSaveReturn => {
   const store = useStore();
+  const { track } = useAccessLog();
   const setSelection = useSetAtom(selectionAtom);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -220,6 +222,11 @@ export const useWorkbookSave = ({
       // 2. 編集差分をクリア
       store.set(commitSheetEditsAtom);
 
+      track("workbook/toolbar/save", {
+        sheetId: activeSheetId,
+        editedRowCount: Object.keys(rowStatuses).length,
+      });
+
       handleSaveSuccess();
     } catch (error) {
       if (
@@ -244,6 +251,7 @@ export const useWorkbookSave = ({
     }
   }, [
     store,
+    track,
     handleValidationError,
     handleSaveSuccess,
     handleSaveError,

@@ -3,6 +3,7 @@
 import { Theme } from "@radix-ui/themes";
 import { ThemeProvider as NextThemeProvider } from "next-themes";
 import type { FC, ReactNode } from "react";
+import { AccessLogProvider } from "@/lib/analytics/AccessLogProvider";
 import styles from "./Providers.module.css";
 
 type Props = {
@@ -18,7 +19,7 @@ export const Providers: FC<Props> = ({ children }) => {
         radius="large"
         className={styles.theme}
       >
-        {children}
+        <AccessLogProvider>{children}</AccessLogProvider>
       </Theme>
     </NextThemeProvider>
   );

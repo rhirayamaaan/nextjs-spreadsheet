@@ -1,6 +1,9 @@
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
+import { useCallback } from "react";
 import { useI18n } from "@/i18n/useI18n";
-import { activeSheetModeAtom } from "../stores";
+import { useAccessLog } from "@/lib/analytics/useAccessLog";
+import { activeSheetIdAtom, activeSheetModeAtom } from "../stores";
+import type { SheetMode } from "../stores/types";
 import { toolbarMessages } from "./i18n";
 import type { ToolbarPresenterProps } from "./Toolbar.presenter";
 import { useExportExcel } from "./useExportExcel.container";
@@ -22,7 +25,9 @@ export const useToolbar = ({
   isSaving,
 }: UseToolbarParams): ToolbarPresenterProps => {
   const { t } = useI18n(toolbarMessages);
+  const activeSheetId = useAtomValue(activeSheetIdAtom);
   const [sheetMode, setSheetMode] = useAtom(activeSheetModeAtom);
+  const { track, wrapClick } = useAccessLog();
   const { exportCurrentSheet, isExporting: isExportingExcel } =
     useExportExcel();
   const {
@@ -46,16 +51,41 @@ export const useToolbar = ({
         : t("reportPdfRequiresFilter")
       : undefined;
 
+  const handleModeChange = useCallback(
+    (mode: SheetMode) => {
+      track("workbook/toolbar/mode_change", {
+        sheetId: activeSheetId,
+        mode,
+      });
+      setSheetMode(mode);
+    },
+    [activeSheetId, setSheetMode, track],
+  );
+
   return {
     sheetName,
     hasActiveSheet,
     sheetMode,
-    onModeChange: setSheetMode,
-    onExport: exportCurrentSheet,
-    onPreviewPdf: previewCurrentSheetPdf,
-    onPreviewReportPdf: previewCurrentSheetReportPdf,
+    onModeChange: handleModeChange,
+    onExport: wrapClick(
+      "workbook/toolbar/export_excel",
+      { sheetId: activeSheetId },
+      exportCurrentSheet,
+    ),
+    onPreviewPdf: wrapClick(
+      "workbook/toolbar/preview_pdf",
+      { sheetId: activeSheetId },
+      previewCurrentSheetPdf,
+    ),
+    onPreviewReportPdf: wrapClick(
+      "workbook/toolbar/preview_report_pdf",
+      { sheetId: activeSheetId },
+      previewCurrentSheetReportPdf,
+    ),
     onSave,
-    onOpenMenu,
+    onOpenMenu: onOpenMenu
+      ? wrapClick("workbook/menu/open", { sheetId: activeSheetId }, onOpenMenu)
+      : undefined,
     isExportingExcel,
     isExportingPdf,
     isExportingReportPdf,

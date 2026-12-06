@@ -1,6 +1,7 @@
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
+import { useAccessLog } from "@/lib/analytics/useAccessLog";
 import {
   activeColumnConfigsAtom,
   activeColumnFiltersAtom,
@@ -25,6 +26,7 @@ export type UseSearchFilterBarResult = SearchFilterBarPresenterProps;
 
 export const useSearchFilterBar = (): UseSearchFilterBarResult => {
   const { t } = useI18n(filterBarMessages);
+  const { track } = useAccessLog();
   const store = useStore();
   const activeSheetId = useAtomValue(activeSheetIdAtom);
   const templates = useAtomValue(sheetTemplatesAtom);
@@ -206,41 +208,71 @@ export const useSearchFilterBar = (): UseSearchFilterBarResult => {
         clearColumnFilter(f.field as ColumnId);
       }
     }
-  }, [filterDefs, fields, setColumnFilter, clearColumnFilter]);
+    track("workbook/filter/clear", { sheetId: activeSheetId });
+  }, [
+    activeSheetId,
+    filterDefs,
+    fields,
+    setColumnFilter,
+    clearColumnFilter,
+    track,
+  ]);
 
   const handleRemoveChip = useCallback(
     (field: string) => {
       clearColumnFilter(field as ColumnId);
+      track("workbook/filter/clear", {
+        sheetId: activeSheetId,
+        columnId: field,
+      });
     },
-    [clearColumnFilter],
+    [activeSheetId, clearColumnFilter, track],
   );
 
   const handleChangeSingle = useCallback(
     (field: string, value: string) => {
       if (!value || value === "__all__") {
         clearColumnFilter(field as ColumnId);
+        track("workbook/filter/clear", {
+          sheetId: activeSheetId,
+          columnId: field,
+        });
       } else {
         setColumnFilter({
           colId: field as ColumnId,
           selectedValues: [value],
         });
+        track("workbook/filter/apply", {
+          sheetId: activeSheetId,
+          columnId: field,
+          selectedCount: 1,
+        });
       }
     },
-    [clearColumnFilter, setColumnFilter],
+    [activeSheetId, clearColumnFilter, setColumnFilter, track],
   );
 
   const handleChangeMultiple = useCallback(
     (field: string, values: string[]) => {
       if (values.length === 0) {
         clearColumnFilter(field as ColumnId);
+        track("workbook/filter/clear", {
+          sheetId: activeSheetId,
+          columnId: field,
+        });
       } else {
         setColumnFilter({
           colId: field as ColumnId,
           selectedValues: values,
         });
+        track("workbook/filter/apply", {
+          sheetId: activeSheetId,
+          columnId: field,
+          selectedCount: values.length,
+        });
       }
     },
-    [clearColumnFilter, setColumnFilter],
+    [activeSheetId, clearColumnFilter, setColumnFilter, track],
   );
 
   return {
