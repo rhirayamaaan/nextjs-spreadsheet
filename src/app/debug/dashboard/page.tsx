@@ -10,6 +10,9 @@ import {
 import Link from "next/link";
 import { auth0 } from "@/lib/api/auth0";
 import { getAuthUser } from "@/lib/api/helpers/auth";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger("Debug:Dashboard");
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +29,7 @@ export default async function DashboardPage() {
       accessToken = tokenRes?.token;
     }
   } catch (err) {
-    console.error("Dashboard Auth0 session error:", err);
+    logger.error("Dashboard Auth0 session error:", err);
     sessionError = err instanceof Error ? err.message : "Session error";
   }
 

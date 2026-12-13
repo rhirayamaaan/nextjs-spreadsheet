@@ -88,7 +88,7 @@ const WorkbookRoot: FC<WorkbookProps> = ({ customValidators }) => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const [viewMode] = useAtom(viewModeAtom);
-  useSheetViewTracker({ activeSheetId, viewMode });
+  useSheetViewTracker({ activeSheetId });
   const pdfPreviewProps = usePdfPreview();
 
   const { t } = useI18n(localMessages);

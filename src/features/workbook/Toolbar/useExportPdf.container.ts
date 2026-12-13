@@ -3,6 +3,7 @@ import jsPDF from "jspdf";
 import autoTable, { type Styles } from "jspdf-autotable";
 import { useCallback, useMemo, useState } from "react";
 import { useCurrentLocale } from "@/i18n/context";
+import { createLogger } from "@/lib/logger";
 import { generateReportPdf } from "../PdfPreview/reportPdfGenerator";
 import { reportLayoutQuery } from "../services/reportLayout/reportLayout.query";
 import { localizeReportLayout } from "../services/reportLayout/reportLayout.types";
@@ -21,6 +22,8 @@ import {
   viewModeAtom,
   visibleRecordsAtom,
 } from "../stores";
+
+const logger = createLogger("Workbook:ExportPdf");
 
 const NOTO_SANS_JP_REGULAR_TTF = "/fonts/NotoSansJP-Regular.ttf";
 const NOTO_SANS_JP_BOLD_TTF = "/fonts/NotoSansJP-Bold.ttf";
@@ -101,7 +104,7 @@ export const useExportPdf = () => {
       doc.setFont("NotoSansJP", "normal");
       fontName = "NotoSansJP";
     } catch (fontError) {
-      console.warn("Font loading failed, falling back to helvetica", fontError);
+      logger.warn("Font loading failed, falling back to helvetica", fontError);
     }
 
     const body: string[][] = [];
@@ -184,7 +187,7 @@ export const useExportPdf = () => {
         setViewMode("pdf-preview");
       }
     } catch (error) {
-      console.error("Table PDF preview generation failed", error);
+      logger.error("Table PDF preview generation failed", error);
       alert("Table PDF preview generation failed");
     } finally {
       setIsExportingPdf(false);
@@ -208,7 +211,7 @@ export const useExportPdf = () => {
         setViewMode("pdf-preview");
       }
     } catch (error) {
-      console.error("Report PDF preview generation failed", error);
+      logger.error("Report PDF preview generation failed", error);
       alert("Report PDF preview generation failed");
     } finally {
       setIsExportingReportPdf(false);

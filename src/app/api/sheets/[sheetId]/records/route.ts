@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { MOCK_SHEET_TEMPLATES } from "@/app/api/_mock/metadata";
 import { fetchMockSheetRecords } from "@/app/api/_mock/records";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger("API:Records");
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +30,7 @@ export async function POST(
   const { sheetId } = await params;
   const body = await request.json();
 
-  console.log(`[POST /api/sheets/${sheetId}/records] Received diff:`, {
+  logger.info(`[POST /api/sheets/${sheetId}/records] Received diff:`, {
     sheetId,
     cellEditsCount: Object.keys(body.diff?.cellEdits ?? {}).length,
     rowStatusesCount: Object.keys(body.diff?.rowStatuses ?? {}).length,

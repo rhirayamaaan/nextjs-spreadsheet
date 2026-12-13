@@ -18,12 +18,6 @@ export type AccessLogEventMap = {
   "common/page/view": { path: string; search?: string };
   "common/locale/change": { from: Locale; to: Locale };
 
-  // Workbook View 系
-  "workbook/sheet/view": {
-    sheetId: string;
-    viewMode: "editor" | "pdf-preview";
-  };
-
   // Workbook Toolbar 系
   "workbook/toolbar/save": {
     sheetId: string | null;

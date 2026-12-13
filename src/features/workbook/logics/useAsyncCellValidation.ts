@@ -1,4 +1,5 @@
 import { atom, type Getter, type Setter, useSetAtom } from "jotai";
+import { createLogger } from "@/lib/logger";
 import { baseCellValuesAtom } from "../stores/base";
 import { cellCustomStatusesAtom, cellEditsAtom } from "../stores/edit";
 import type { ColumnId, RowId } from "../stores/types";
@@ -16,6 +17,8 @@ import {
   type CustomValidator,
   resolveCustomValidator,
 } from "../validators";
+
+const logger = createLogger("Workbook:AsyncValidation");
 
 // --- 状態操作ヘルパー ---
 
@@ -108,7 +111,7 @@ const executeValidator = async ({
     if (err instanceof Error && err.name === "AbortError") {
       return null;
     }
-    console.error(
+    logger.error(
       `[Validation Error] for cell ${context.rowId}-${context.colId}:`,
       err,
     );

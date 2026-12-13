@@ -1,4 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger("API:Error");
 
 type RouteHandler = (
   req: NextRequest,
@@ -14,7 +17,7 @@ export function handleError(handler: RouteHandler) {
     try {
       return await handler(req, context);
     } catch (error) {
-      console.error("BFF API Error:", error);
+      logger.error("BFF API Error:", error);
 
       const message =
         error instanceof Error ? error.message : "Internal Server Error";

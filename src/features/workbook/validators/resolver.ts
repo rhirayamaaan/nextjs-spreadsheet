@@ -1,4 +1,7 @@
+import { createLogger } from "@/lib/logger";
 import type { CustomValidator, CustomValidatorRegistry } from "./types";
+
+const logger = createLogger("Workbook:Validator");
 
 const warnedMissingValidators = new Set<string>();
 
@@ -39,8 +42,8 @@ export const resolveCustomValidator = (
     const warnKey = `${sheetId ?? "unknown"}:${name}`;
     if (!warnedMissingValidators.has(warnKey)) {
       warnedMissingValidators.add(warnKey);
-      console.warn(
-        `[Workbook Validator] Custom validator "${name}" is not registered for sheet "${sheetId ?? "unknown"}".`,
+      logger.warn(
+        `Custom validator "${name}" is not registered for sheet "${sheetId ?? "unknown"}".`,
       );
     }
   }

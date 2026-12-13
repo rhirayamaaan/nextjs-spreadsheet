@@ -2,8 +2,11 @@
 
 import ExcelJS from "exceljs";
 import { type ChangeEvent, useCallback, useMemo, useState } from "react";
+import { createLogger } from "@/lib/logger";
 import type { ParsedCell, ParsedWorkbook } from "../types";
 import { parseWorksheet } from "../utils/excelParser";
+
+const logger = createLogger("Preview:ExcelLoader");
 
 export function useExcelLoader() {
   const [fileName, setFileName] = useState<string | null>(null);
@@ -60,7 +63,7 @@ export function useExcelLoader() {
       setColumnWidthsMap(widthsMap);
       setActiveSheetIndex(0);
     } catch (err) {
-      console.error("Failed to parse Excel file", err);
+      logger.error("Failed to parse Excel file", err);
       setError(
         "Excelファイルのパースに失敗しました。ファイルが壊れているか、保護されている可能性があります。",
       );

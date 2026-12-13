@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger("API:ValidateCell");
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +13,7 @@ export async function POST(
   const body = await request.json();
   const { colId, value } = body;
 
-  console.log(`[POST /api/sheets/${sheetId}/validate-cell] Validating:`, {
+  logger.info(`[POST /api/sheets/${sheetId}/validate-cell] Validating:`, {
     sheetId,
     colId,
     value,

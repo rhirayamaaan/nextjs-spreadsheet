@@ -1,11 +1,14 @@
+import { createLogger } from "@/lib/logger";
 import type { AccessLogEntry, LogTransport } from "./types";
+
+const accessLogger = createLogger("AccessLog");
 
 /**
  * 開発環境向けコンソール出力 Transport
  */
 export const consoleTransport: LogTransport = {
   send: (entry: AccessLogEntry) => {
-    console.info(`[AccessLog] ${entry.id}`, {
+    accessLogger.info(entry.id, {
       payload: entry.payload,
       context: entry.context,
       timestamp: entry.timestamp,

@@ -1,4 +1,7 @@
 import * as formulajs from "@formulajs/formulajs";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger("Preview:Formula");
 
 // --- Constants for ASCII Column Math ---
 const ALPHABET_SIZE = 26; // Number of letters in the English alphabet
@@ -210,7 +213,7 @@ export function evaluateFormula(
     }
     return result !== null && result !== undefined ? String(result) : "";
   } catch (err) {
-    console.warn("Failed to evaluate formula:", rawFormula, err);
+    logger.warn("Failed to evaluate formula:", rawFormula, err);
     return rawFormula;
   }
 }

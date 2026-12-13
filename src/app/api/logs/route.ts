@@ -1,6 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthUser } from "@/lib/api/helpers/auth";
+import { createLogger } from "@/lib/logger";
+
+const serverAccessLogger = createLogger("AccessLog:Server");
 
 const accessLogBodySchema = z.object({
   id: z.string().min(1),
@@ -41,7 +44,7 @@ export async function POST(req: NextRequest) {
     };
 
     // NOTE: バックエンド API へ転送する場合はここで BACKEND_API_URL へ中継する
-    console.info("[AccessLog:Server]", JSON.stringify(record));
+    serverAccessLogger.info(record);
 
     return new NextResponse(null, { status: 204 });
   } catch {

@@ -1,10 +1,13 @@
 import jsPDF from "jspdf";
 import autoTable, { type RowInput } from "jspdf-autotable";
+import { createLogger } from "@/lib/logger";
 import type {
   ReportLayout,
   RgbColor,
 } from "../services/reportLayout/reportLayout.types";
 import { resolveRgbColor } from "./colorUtils";
+
+const logger = createLogger("Workbook:ReportPdf");
 
 const NOTO_SANS_JP_REGULAR_TTF = "/fonts/NotoSansJP-Regular.ttf";
 const NOTO_SANS_JP_BOLD_TTF = "/fonts/NotoSansJP-Bold.ttf";
@@ -143,10 +146,7 @@ export const generateReportPdf = async (
     doc.setFont("NotoSansJP", "normal");
     fontName = "NotoSansJP";
   } catch (error) {
-    console.warn(
-      "NotoSansJP font loading failed, fallback to helvetica",
-      error,
-    );
+    logger.warn("NotoSansJP font loading failed, fallback to helvetica", error);
   }
 
   const firstRecord = records[0] ?? {};

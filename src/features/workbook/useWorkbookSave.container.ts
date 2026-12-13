@@ -1,6 +1,7 @@
 import { useSetAtom, useStore } from "jotai";
 import { useCallback, useState } from "react";
 import { useAccessLog } from "@/lib/analytics/useAccessLog";
+import { createLogger } from "@/lib/logger";
 import { ApiError } from "@/lib/query";
 import { applyEditsToRecords } from "./logics/business/buildSheetData";
 import {
@@ -30,6 +31,9 @@ import {
   validatingCellsAtom,
   visibleRowOrderAtom,
 } from "./stores";
+
+const logger = createLogger("Workbook:Save");
+
 import type { ToastMessage } from "./Toast/Toast.presenter";
 
 export type UseWorkbookSaveOptions = {
@@ -186,7 +190,7 @@ export const useWorkbookSave = ({
 
       if (firstError) {
         setIsSaving(false);
-        console.warn(
+        logger.warn(
           `[Validation] Error at row ${firstError.rowIndex + 1}, col ${firstError.colIndex + 1}:`,
           firstError,
         );
@@ -244,7 +248,7 @@ export const useWorkbookSave = ({
         applyServerErrors(errors);
         return;
       }
-      console.error("[SaveSheet] Save failed:", error);
+      logger.error("Save failed:", error);
       handleSaveError();
     } finally {
       setIsSaving(false);
