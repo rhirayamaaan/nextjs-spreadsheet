@@ -218,10 +218,11 @@ export async function GET(
   const layout = MOCK_REPORT_LAYOUTS[sheetId] ?? null;
 
   if (!layout) {
-    return NextResponse.json(
-      { success: false, sheetId, layout: null },
-      { status: 404 },
-    );
+    return NextResponse.json({
+      success: true,
+      sheetId,
+      layout: null,
+    });
   }
 
   return NextResponse.json({
