@@ -64,6 +64,13 @@
   user-select: none;
 }
 
+.requiredHint {
+  color: var(--amber-11);
+  font-size: var(--font-size-1);
+  font-weight: 500;
+  user-select: none;
+}
+
 .summaryChip {
   display: inline-flex;
   align-items: center;

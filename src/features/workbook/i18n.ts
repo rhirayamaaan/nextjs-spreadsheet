@@ -9,6 +9,8 @@ export const localMessages = {
     sheetMenu: "シート一覧",
     noOpenSheets: "開いているシートがありません",
     openSheetMenu: "シートメニューを開く",
+    requiredFiltersNotApplied:
+      "必須の検索条件を選択して「適用」をクリックしてください",
     save: "保存",
     saving: "保存中...",
     validationErrorTitle: "入力内容をご確認ください",
@@ -34,6 +36,8 @@ export const localMessages = {
     sheetMenu: "Sheets",
     noOpenSheets: "No sheets are currently open",
     openSheetMenu: "Open sheet menu",
+    requiredFiltersNotApplied:
+      "Please select the required search conditions and click Apply",
     save: "Save",
     saving: "Saving...",
     validationErrorTitle: "Validation Error",

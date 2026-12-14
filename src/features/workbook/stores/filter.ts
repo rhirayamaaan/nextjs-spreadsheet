@@ -4,6 +4,7 @@ import { baseCellValuesAtom } from "./base";
 import { activeColumnConfigsAtom, getLookupValue } from "./binding";
 import { columnOrderAtom, rowOrderAtom } from "./derived";
 import { cellEditsAtom, rowStatusesAtom } from "./edit";
+import { sheetTemplatesAtom } from "./templates";
 import type { ColumnFilter, ColumnId, RowId } from "./types";
 import { activeSheetIdAtom, internalClipboardAtom } from "./ui";
 
@@ -201,3 +202,78 @@ export const clearAllFiltersAtom = atom(null, (get, set) => {
   set(activeColumnFiltersAtom, {});
   set(internalClipboardAtom, null);
 });
+
+/**
+ * アクティブシートの必須検索条件がすべて適用されているかを判定する selector
+ */
+export const areRequiredFiltersSatisfiedAtom = atom<boolean>((get) => {
+  const activeSheetId = get(activeSheetIdAtom);
+  if (!activeSheetId) return true;
+
+  const templates = get(sheetTemplatesAtom);
+  const template = templates[activeSheetId];
+  const requiredFilters = template?.filters?.filter((f) => f.required);
+  if (!requiredFilters || requiredFilters.length === 0) {
+    return true;
+  }
+
+  const activeFilters = get(activeColumnFiltersAtom);
+  return requiredFilters.every((def) => {
+    const colFilter = activeFilters[def.field as ColumnId];
+    return Boolean(colFilter && colFilter.selectedValues.length > 0);
+  });
+});
+
+/**
+ * SearchFilterBar が管理する検索条件を一括で適用する action
+ */
+export const applySearchFiltersAtom = atom(
+  null,
+  (
+    get,
+    set,
+    {
+      managedFields,
+      values,
+    }: {
+      managedFields: string[];
+      values: Record<string, string[]>;
+    },
+  ) => {
+    const activeSheetId = get(activeSheetIdAtom);
+    if (!activeSheetId) return;
+
+    const nextFilters = { ...get(activeColumnFiltersAtom) };
+    for (const field of managedFields) {
+      const colId = field as ColumnId;
+      const selected = values[field];
+      if (selected && selected.length > 0) {
+        nextFilters[colId] = { selectedValues: selected };
+      } else {
+        delete nextFilters[colId];
+      }
+    }
+
+    set(activeColumnFiltersAtom, nextFilters);
+    set(internalClipboardAtom, null);
+  },
+);
+
+/**
+ * SearchFilterBar が管理する検索条件を一括でクリアする action
+ */
+export const clearSearchFiltersAtom = atom(
+  null,
+  (get, set, managedFields: string[]) => {
+    const activeSheetId = get(activeSheetIdAtom);
+    if (!activeSheetId) return;
+
+    const nextFilters = { ...get(activeColumnFiltersAtom) };
+    for (const field of managedFields) {
+      delete nextFilters[field as ColumnId];
+    }
+
+    set(activeColumnFiltersAtom, nextFilters);
+    set(internalClipboardAtom, null);
+  },
+);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useHydrateAtoms } from "jotai/utils";
 import dynamic from "next/dynamic";
 import { type FC, Suspense, useCallback, useRef, useState } from "react";
@@ -34,6 +34,7 @@ import { SheetTabsPresenter } from "./SheetTabs.presenter";
 import { StatusBarPresenter } from "./StatusBar/StatusBar.presenter";
 import { useStatusBar } from "./StatusBar/useStatusBar.container";
 import {
+  areRequiredFiltersSatisfiedAtom,
   clearColumnFilterAtom,
   injectedCustomValidatorsAtom,
   type RowId,
@@ -139,9 +140,13 @@ const WorkbookRoot: FC<WorkbookProps> = ({ customValidators }) => {
   const clearColumnFilter = useSetAtom(clearColumnFilterAtom);
   const toggleColumnTotal = useSetAtom(toggleColumnTotalAtom);
 
+  const areRequiredFiltersSatisfied = useAtomValue(
+    areRequiredFiltersSatisfiedAtom,
+  );
+
   const toolbarProps = useToolbar({
     sheetName: activeSheet?.name,
-    hasActiveSheet: Boolean(activeSheetId),
+    hasActiveSheet: Boolean(activeSheetId) && areRequiredFiltersSatisfied,
     onSave: handleSave,
     isSaving,
   });
@@ -263,7 +268,9 @@ const WorkbookRoot: FC<WorkbookProps> = ({ customValidators }) => {
           )
         }
         rowSelectionActionBar={
-          activeSheetId && sheetTemplates[activeSheetId] ? (
+          activeSheetId &&
+          sheetTemplates[activeSheetId] &&
+          areRequiredFiltersSatisfied ? (
             <RowSelectionActionBarContainer
               onAfterAction={() => sheetRef.current?.focusSheet()}
             >

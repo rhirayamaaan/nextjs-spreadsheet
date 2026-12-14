@@ -17,11 +17,13 @@ import {
 } from "react";
 import { useI18n } from "@/i18n/useI18n";
 import { useSuspenseQuery } from "@/lib/query";
+import { EmptySheetPresenter } from "../EmptySheet.presenter";
 import { getSheetDependencyIds } from "../logics/business/buildSheetData";
 import { sheetRecordsQuery } from "../services/sheetRecords/sheetRecords.query";
 import {
   activeColumnSummaryValuesAtom,
   activeSheetModeAtom,
+  areRequiredFiltersSatisfiedAtom,
   type CellRange,
   type ColumnId,
   clearCopyModeAtom,
@@ -360,6 +362,9 @@ const SheetInner: FC<
 export const SheetContainer = forwardRef<SheetHandle, SheetContainerProps>(
   (props, ref) => {
     const { activeSheetId, templates } = props;
+    const areRequiredFiltersSatisfied = useAtomValue(
+      areRequiredFiltersSatisfiedAtom,
+    );
     const neededSheetIds = useMemo(() => {
       return getSheetDependencyIds(activeSheetId, templates);
     }, [activeSheetId, templates]);
@@ -376,7 +381,11 @@ export const SheetContainer = forwardRef<SheetHandle, SheetContainerProps>(
         {neededSheetIds.map((id) => (
           <SheetPrefetcher key={id} sheetId={id} />
         ))}
-        <SheetInner {...props} sheetRef={ref} />
+        {areRequiredFiltersSatisfied ? (
+          <SheetInner {...props} sheetRef={ref} />
+        ) : (
+          <EmptySheetPresenter variant="search-required" />
+        )}
       </Suspense>
     );
   },

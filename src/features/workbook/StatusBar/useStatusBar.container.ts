@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import {
   activeCellAtom,
   activeSheetIdAtom,
+  areRequiredFiltersSatisfiedAtom,
   displayRowOrderAtom,
   getActiveSelectionRange,
   rowOrderAtom,
@@ -13,6 +14,9 @@ import type { StatusBarPresenterProps } from "./StatusBar.presenter";
 
 export const useStatusBar = (): StatusBarPresenterProps | null => {
   const activeSheetId = useAtomValue(activeSheetIdAtom);
+  const areRequiredFiltersSatisfied = useAtomValue(
+    areRequiredFiltersSatisfiedAtom,
+  );
   const rowOrder = useAtomValue(rowOrderAtom);
   const displayRowOrder = useAtomValue(displayRowOrderAtom);
   const rowStatuses = useAtomValue(rowStatusesAtom);
@@ -38,7 +42,7 @@ export const useStatusBar = (): StatusBarPresenterProps | null => {
       : null;
   }, [activeCell, selection, displayRowOrder.length]);
 
-  if (!activeSheetId) {
+  if (!activeSheetId || !areRequiredFiltersSatisfied) {
     return null;
   }
 

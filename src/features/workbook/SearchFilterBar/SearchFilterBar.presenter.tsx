@@ -48,9 +48,13 @@ export type SearchFilterBarPresenterProps = {
   hasFilters: boolean;
   isOpen: boolean;
   activeFilterCount: number;
+  areRequiredFiltersSatisfied: boolean;
+  canApply: boolean;
+  hasClearableFilters: boolean;
   chips: FilterChipItem[];
   fields: SearchFilterFieldModel[];
   onToggleOpen: () => void;
+  onApply: () => void;
   onClearAll: () => void;
   onRemoveChip: (field: string) => void;
   onChangeSingle: (field: string, value: string) => void;
@@ -105,14 +109,16 @@ const MultiSelectField: FC<{
 
   const triggerLabel = useMemo(() => {
     const count = field.selectedValues.length;
-    if (count === 0) return t("allOption");
+    if (count === 0) {
+      return field.required ? t("selectPlaceholder") : t("allOption");
+    }
     if (count <= 2) {
       return field.selectedValues
         .map((v) => field.options.find((o) => o.value === v)?.label ?? v)
         .join(", ");
     }
     return t("multiSelectSummary", { count });
-  }, [field.selectedValues, field.options, t]);
+  }, [field.selectedValues, field.options, field.required, t]);
 
   return (
     <Popover.Root>
@@ -233,9 +239,13 @@ export const SearchFilterBarPresenter: FC<SearchFilterBarPresenterProps> = ({
   hasFilters,
   isOpen,
   activeFilterCount,
+  areRequiredFiltersSatisfied,
+  canApply,
+  hasClearableFilters,
   chips,
   fields,
   onToggleOpen,
+  onApply,
   onClearAll,
   onRemoveChip,
   onChangeSingle,
@@ -275,7 +285,17 @@ export const SearchFilterBarPresenter: FC<SearchFilterBarPresenterProps> = ({
               style={{ color: "var(--gray-10)", flexShrink: 0 }}
             />
             {activeFilterCount === 0 ? (
-              <span className={styles.emptyHint}>{t("noFiltersApplied")}</span>
+              <span
+                className={
+                  areRequiredFiltersSatisfied
+                    ? styles.emptyHint
+                    : styles.requiredHint
+                }
+              >
+                {areRequiredFiltersSatisfied
+                  ? t("noFiltersApplied")
+                  : t("requiredFiltersPending")}
+              </span>
             ) : (
               chips.map((chip) => (
                 <Badge
@@ -308,7 +328,7 @@ export const SearchFilterBarPresenter: FC<SearchFilterBarPresenterProps> = ({
         )}
 
         <div className={styles.actionsGroup}>
-          {activeFilterCount > 0 && (
+          {hasClearableFilters && (
             <Button
               size="1"
               variant="ghost"
@@ -317,6 +337,20 @@ export const SearchFilterBarPresenter: FC<SearchFilterBarPresenterProps> = ({
               style={{ cursor: "pointer" }}
             >
               {t("clearAll")}
+            </Button>
+          )}
+
+          {(isOpen || canApply) && (
+            <Button
+              size="1"
+              variant="solid"
+              color="blue"
+              disabled={!canApply}
+              onClick={onApply}
+              style={{ cursor: canApply ? "pointer" : "default" }}
+            >
+              <MagnifyingGlassIcon width={13} height={13} />
+              {t("apply")}
             </Button>
           )}
 
@@ -361,16 +395,11 @@ export const SearchFilterBarPresenter: FC<SearchFilterBarPresenterProps> = ({
               {f.selectionType === "single" ? (
                 <Select.Root
                   size="2"
-                  value={
-                    f.selectedValues.length > 0
-                      ? f.selectedValues[0]
-                      : f.required && f.options.length > 0
-                        ? f.options[0].value
-                        : "__all__"
-                  }
+                  value={f.selectedValues[0] ?? (f.required ? "" : "__all__")}
                   onValueChange={(val) => onChangeSingle(f.field, val)}
                 >
                   <Select.Trigger
+                    placeholder={t("selectPlaceholder")}
                     color={f.selectedValues.length > 0 ? "blue" : undefined}
                     style={{ width: "100%" }}
                   />
