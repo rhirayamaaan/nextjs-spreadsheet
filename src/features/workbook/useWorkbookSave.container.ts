@@ -1,6 +1,12 @@
 import { useSetAtom, useStore } from "jotai";
 import { useCallback, useState } from "react";
+import { commonMessages } from "@/i18n/common";
+import { useI18n } from "@/i18n/useI18n";
 import { useAccessLog } from "@/lib/analytics/useAccessLog";
+import { ERROR_CATEGORY } from "@/lib/error/codes";
+import { classifyError } from "@/lib/error/errors";
+import { ERROR_MESSAGE_KEYS_BY_CATEGORY } from "@/lib/error/messages";
+import { reportError } from "@/lib/error/reportError";
 import { createLogger } from "@/lib/logger";
 import { ApiError } from "@/lib/query";
 import { applyEditsToRecords } from "./logics/business/buildSheetData";
@@ -54,6 +60,7 @@ export const useWorkbookSave = ({
 }: UseWorkbookSaveOptions): UseWorkbookSaveReturn => {
   const store = useStore();
   const { track } = useAccessLog();
+  const { t: tCommon } = useI18n(commonMessages);
   const setSelection = useSetAtom(selectionAtom);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -89,14 +96,28 @@ export const useWorkbookSave = ({
     });
   }, [showToast]);
 
-  const handleSaveError = useCallback(() => {
-    showToast({
-      type: "error",
-      titleKey: "saveErrorTitle",
-      messageKey: "saveErrorMessage",
-      requiresConfirm: true,
-    });
-  }, [showToast]);
+  const handleSaveError = useCallback(
+    (error?: unknown) => {
+      const classified = classifyError(error);
+      const descriptionKey =
+        ERROR_MESSAGE_KEYS_BY_CATEGORY[classified.category].descriptionKey;
+      const useCategoryMessage =
+        classified.category === ERROR_CATEGORY.AUTH ||
+        classified.category === ERROR_CATEGORY.FORBIDDEN ||
+        classified.category === ERROR_CATEGORY.NETWORK ||
+        classified.category === ERROR_CATEGORY.SERVER;
+      const message = useCategoryMessage ? tCommon(descriptionKey) : undefined;
+
+      showToast({
+        type: "error",
+        titleKey: "saveErrorTitle",
+        message,
+        messageKey: message ? undefined : "saveErrorMessage",
+        requiresConfirm: true,
+      });
+    },
+    [showToast, tCommon],
+  );
 
   const handleSave = useCallback(async () => {
     const activeSheetId = store.get(activeSheetIdAtom);
@@ -248,8 +269,11 @@ export const useWorkbookSave = ({
         applyServerErrors(errors);
         return;
       }
-      logger.error("Save failed:", error);
-      handleSaveError();
+      reportError(error, {
+        action: "saveSheetRecords",
+        sheetId: activeSheetId,
+      });
+      handleSaveError(error);
     } finally {
       setIsSaving(false);
     }

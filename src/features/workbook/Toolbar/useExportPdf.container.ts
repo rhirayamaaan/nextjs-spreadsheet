@@ -3,6 +3,7 @@ import jsPDF from "jspdf";
 import autoTable, { type Styles } from "jspdf-autotable";
 import { useCallback, useMemo, useState } from "react";
 import { useCurrentLocale } from "@/i18n/context";
+import { reportError } from "@/lib/error/reportError";
 import { createLogger } from "@/lib/logger";
 import { generateReportPdf } from "../PdfPreview/reportPdfGenerator";
 import { reportLayoutQuery } from "../services/reportLayout/reportLayout.query";
@@ -187,12 +188,21 @@ export const useExportPdf = () => {
         setViewMode("pdf-preview");
       }
     } catch (error) {
-      logger.error("Table PDF preview generation failed", error);
+      reportError(error, {
+        action: "exportTablePdf",
+        sheetId: activeSheetId,
+      });
       alert("Table PDF preview generation failed");
     } finally {
       setIsExportingPdf(false);
     }
-  }, [generateDefaultPdf, setPdfPreviewType, setPdfPreviewUrl, setViewMode]);
+  }, [
+    generateDefaultPdf,
+    setPdfPreviewType,
+    setPdfPreviewUrl,
+    setViewMode,
+    activeSheetId,
+  ]);
 
   // 2. 帳票PDFプレビュー
   const previewCurrentSheetReportPdf = useCallback(async () => {
@@ -211,7 +221,10 @@ export const useExportPdf = () => {
         setViewMode("pdf-preview");
       }
     } catch (error) {
-      logger.error("Report PDF preview generation failed", error);
+      reportError(error, {
+        action: "exportReportPdf",
+        sheetId: activeSheetId,
+      });
       alert("Report PDF preview generation failed");
     } finally {
       setIsExportingReportPdf(false);
@@ -222,6 +235,7 @@ export const useExportPdf = () => {
     setPdfPreviewType,
     setPdfPreviewUrl,
     setViewMode,
+    activeSheetId,
   ]);
 
   const hasReportLayout = Boolean(reportLayout);

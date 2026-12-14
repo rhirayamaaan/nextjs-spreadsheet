@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { useStore } from "jotai";
 import { useCallback, useState } from "react";
 import { useI18n } from "@/i18n/useI18n";
-import { createLogger } from "@/lib/logger";
+import { reportError } from "@/lib/error/reportError";
 import {
   activeColumnConfigsAtom,
   activeSheetIdAtom,
@@ -14,8 +14,6 @@ import {
   visibleRowOrderAtom,
 } from "../stores";
 import { toolbarMessages } from "./i18n";
-
-const logger = createLogger("Workbook:ExportExcel");
 
 export const useExportExcel = () => {
   const store = useStore();
@@ -94,7 +92,7 @@ export const useExportExcel = () => {
       a.click();
       window.URL.revokeObjectURL(url);
     } catch (error) {
-      logger.error("Excel export failed", error);
+      reportError(error, { action: "exportExcel", sheetId: activeSheetId });
       alert("Excel export failed");
     } finally {
       setIsExporting(false);

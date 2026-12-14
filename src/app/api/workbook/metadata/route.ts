@@ -5,10 +5,11 @@ import {
   MOCK_SHEET_CATEGORIES,
   MOCK_SHEET_TEMPLATES,
 } from "@/app/api/_mock/metadata";
+import { handleError } from "@/lib/api/error";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = handleError(async () => {
   // 擬似的なネットワーク遅延
   await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -18,4 +19,4 @@ export async function GET() {
     initialOpenSheetIds: MOCK_INITIAL_OPEN_SHEET_IDS,
     favoriteSheetIds: MOCK_FAVORITE_SHEET_IDS,
   });
-}
+});

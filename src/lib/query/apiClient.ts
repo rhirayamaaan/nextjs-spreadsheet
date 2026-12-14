@@ -1,13 +1,6 @@
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public statusText: string,
-    public data?: unknown,
-  ) {
-    super(`API Error ${status} (${statusText})`);
-    this.name = "ApiError";
-  }
-}
+import { ApiError } from "@/lib/error/errors";
+
+export { ApiError };
 
 const handleResponse = async <T>(res: Response): Promise<T> => {
   if (!res.ok) {

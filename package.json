@@ -36,6 +36,7 @@
     "react": "19.2.3",
     "react-day-picker": "^10.0.2",
     "react-dom": "19.2.3",
+    "react-error-boundary": "^6.1.7",
     "temporal-polyfill-lite": "^0.4.3",
     "zod": "^4.3.6"
   },

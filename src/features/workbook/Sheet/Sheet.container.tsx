@@ -4,7 +4,7 @@ import {
   SortableContext,
 } from "@dnd-kit/sortable";
 import { Flex, Spinner } from "@radix-ui/themes";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type FC,
   type ForwardedRef,
@@ -15,6 +15,7 @@ import {
   useCallback,
   useMemo,
 } from "react";
+import { AppErrorBoundary } from "@/components/ErrorBoundary/AppErrorBoundary";
 import { useI18n } from "@/i18n/useI18n";
 import { useSuspenseQuery } from "@/lib/query";
 import { EmptySheetPresenter } from "../EmptySheet.presenter";
@@ -362,6 +363,7 @@ const SheetInner: FC<
 export const SheetContainer = forwardRef<SheetHandle, SheetContainerProps>(
   (props, ref) => {
     const { activeSheetId, templates } = props;
+    const store = useStore();
     const areRequiredFiltersSatisfied = useAtomValue(
       areRequiredFiltersSatisfiedAtom,
     );
@@ -369,24 +371,37 @@ export const SheetContainer = forwardRef<SheetHandle, SheetContainerProps>(
       return getSheetDependencyIds(activeSheetId, templates);
     }, [activeSheetId, templates]);
 
+    const handleReset = useCallback(() => {
+      for (const id of neededSheetIds) {
+        store.set(sheetRecordsQuery(id));
+      }
+    }, [store, neededSheetIds]);
+
     return (
-      <Suspense
-        fallback={
-          <Flex align="center" justify="center" width="100%" height="100%">
-            <Spinner size="3" />
-          </Flex>
-        }
+      <AppErrorBoundary
+        boundaryName="SheetContainer"
+        variant="inline"
+        resetKeys={[activeSheetId]}
+        onReset={handleReset}
       >
-        {/* 兄弟要素としてマウントすることで全依存シートを並列フェッチ (ウォーターフォール解消) */}
-        {neededSheetIds.map((id) => (
-          <SheetPrefetcher key={id} sheetId={id} />
-        ))}
-        {areRequiredFiltersSatisfied ? (
-          <SheetInner {...props} sheetRef={ref} />
-        ) : (
-          <EmptySheetPresenter variant="search-required" />
-        )}
-      </Suspense>
+        <Suspense
+          fallback={
+            <Flex align="center" justify="center" width="100%" height="100%">
+              <Spinner size="3" />
+            </Flex>
+          }
+        >
+          {/* 兄弟要素としてマウントすることで全依存シートを並列フェッチ (ウォーターフォール解消) */}
+          {neededSheetIds.map((id) => (
+            <SheetPrefetcher key={id} sheetId={id} />
+          ))}
+          {areRequiredFiltersSatisfied ? (
+            <SheetInner {...props} sheetRef={ref} />
+          ) : (
+            <EmptySheetPresenter variant="search-required" />
+          )}
+        </Suspense>
+      </AppErrorBoundary>
     );
   },
 );

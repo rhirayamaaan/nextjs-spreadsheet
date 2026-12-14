@@ -1,7 +1,7 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useMemo, useState } from "react";
 import { useCurrentLocale } from "@/i18n/context";
-import { createLogger } from "@/lib/logger";
+import { reportError } from "@/lib/error/reportError";
 import { reportLayoutQuery } from "../services/reportLayout/reportLayout.query";
 import { localizeReportLayout } from "../services/reportLayout/reportLayout.types";
 import {
@@ -16,8 +16,6 @@ import type {
   ReportOutputMode,
 } from "./PdfPreview.presenter";
 import { generateReportPdf } from "./reportPdfGenerator";
-
-const logger = createLogger("Workbook:PdfPreview");
 
 export const usePdfPreview = (): PdfPreviewPresenterProps => {
   const [pdfUrl, setPdfUrl] = useAtom(pdfPreviewUrlAtom);
@@ -81,12 +79,15 @@ export const usePdfPreview = (): PdfPreviewPresenterProps => {
         }
         setPdfUrl(nextUrl);
       } catch (error) {
-        logger.error("Failed to regenerate report PDF:", error);
+        reportError(error, {
+          action: "regenerateReportPdf",
+          sheetId: activeSheetId,
+        });
       } finally {
         setIsUpdating(false);
       }
     },
-    [localizedReportLayout, records, pdfUrl, setPdfUrl],
+    [localizedReportLayout, records, pdfUrl, setPdfUrl, activeSheetId],
   );
 
   const handleOutputModeChange = useCallback(

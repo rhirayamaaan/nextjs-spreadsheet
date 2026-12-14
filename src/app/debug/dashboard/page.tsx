@@ -9,6 +9,7 @@ import {
 } from "@radix-ui/themes";
 import Link from "next/link";
 import { auth0 } from "@/lib/api/auth0";
+import { AUTH_ROUTES } from "@/lib/api/auth0/routes";
 import { getAuthUser } from "@/lib/api/helpers/auth";
 import { createLogger } from "@/lib/logger";
 
@@ -41,11 +42,11 @@ export default async function DashboardPage() {
           <Heading size="6">認証デモ ダッシュボード (Auth0)</Heading>
           {user ? (
             <Button color="red" variant="soft" asChild>
-              <Link href="/auth/logout">ログアウト</Link>
+              <Link href={AUTH_ROUTES.LOGOUT}>ログアウト</Link>
             </Button>
           ) : (
             <Button color="blue" variant="solid" asChild>
-              <Link href="/auth/login">ログイン</Link>
+              <Link href={AUTH_ROUTES.LOGIN}>ログイン</Link>
             </Button>
           )}
         </Flex>

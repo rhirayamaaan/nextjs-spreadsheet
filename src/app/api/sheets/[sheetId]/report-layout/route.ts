@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import type { ReportLayoutRaw } from "@/features/workbook/services/reportLayout/reportLayout.types";
+import { handleError } from "@/lib/api/error";
 
 export const dynamic = "force-dynamic";
 
@@ -210,24 +211,26 @@ const MOCK_REPORT_LAYOUTS: Record<string, ReportLayoutRaw> = {
   "department-cost": departmentCostReportLayout,
 };
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ sheetId: string }> },
-) {
-  const { sheetId } = await params;
-  const layout = MOCK_REPORT_LAYOUTS[sheetId] ?? null;
+export const GET = handleError(
+  async (
+    _request: NextRequest,
+    { params }: { params: Promise<{ sheetId: string }> },
+  ) => {
+    const { sheetId } = await params;
+    const layout = MOCK_REPORT_LAYOUTS[sheetId] ?? null;
 
-  if (!layout) {
+    if (!layout) {
+      return NextResponse.json({
+        success: true,
+        sheetId,
+        layout: null,
+      });
+    }
+
     return NextResponse.json({
       success: true,
       sheetId,
-      layout: null,
+      layout,
     });
-  }
-
-  return NextResponse.json({
-    success: true,
-    sheetId,
-    layout,
-  });
-}
+  },
+);

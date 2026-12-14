@@ -4,6 +4,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useHydrateAtoms } from "jotai/utils";
 import dynamic from "next/dynamic";
 import { type FC, Suspense, useCallback, useRef, useState } from "react";
+import { AppErrorBoundary } from "@/components/ErrorBoundary/AppErrorBoundary";
 import { useI18n } from "@/i18n/useI18n";
 import { CellContainer } from "./Cell/Cell.container";
 import { CellPresenter } from "./Cell/Cell.presenter";
@@ -33,6 +34,7 @@ import { useSheetMenuDrawer } from "./SheetMenuDrawer/useSheetMenuDrawer.contain
 import { SheetTabsPresenter } from "./SheetTabs.presenter";
 import { StatusBarPresenter } from "./StatusBar/StatusBar.presenter";
 import { useStatusBar } from "./StatusBar/useStatusBar.container";
+import { workbookMetadataQuery } from "./services/workbookMetadata/workbookMetadata.query";
 import {
   areRequiredFiltersSatisfiedAtom,
   clearColumnFilterAtom,
@@ -316,11 +318,20 @@ const WorkbookRoot: FC<WorkbookProps> = ({ customValidators }) => {
   );
 };
 
-const WorkbookRootWithSuspense: FC<WorkbookProps> = (props) => (
-  <Suspense fallback={<WorkbookLoadingPresenter />}>
-    <WorkbookRoot {...props} />
-  </Suspense>
-);
+const WorkbookRootWithSuspense: FC<WorkbookProps> = (props) => {
+  const refetchMetadata = useSetAtom(workbookMetadataQuery);
+  return (
+    <AppErrorBoundary
+      boundaryName="WorkbookRoot"
+      variant="fullscreen"
+      onReset={() => refetchMetadata()}
+    >
+      <Suspense fallback={<WorkbookLoadingPresenter />}>
+        <WorkbookRoot {...props} />
+      </Suspense>
+    </AppErrorBoundary>
+  );
+};
 
 export const Workbook = dynamic(
   () => Promise.resolve(WorkbookRootWithSuspense),
